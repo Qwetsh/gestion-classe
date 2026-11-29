@@ -10,7 +10,7 @@
  */
 import { supabase } from '../supabase';
 import type { TablesInsert } from '../database.types';
-import { copyBoardPages, createBoard, deleteBoard, levelFromClassName } from '../boardsQueries';
+import { copyBoardPages, createBoard, deleteBoard, fetchBoard, levelFromClassName } from '../boardsQueries';
 import { fetchBoardPages, upsertBoardPages } from '../boardQueries';
 import { lessonNoteKey } from './lessonNotesQueries';
 import { emptyCourseDoc, fetchCourseDoc, saveCourseDoc } from '../course/courseDoc';
@@ -133,6 +133,24 @@ export function lessonBoardTitle(lesson: LessonRef): string {
   return `${lessonDisplayName(lesson)} · ${day}`;
 }
 
+/** Vrai pour un titre par défaut (« 5e B · mar. 10 nov. ») : il ne dit rien de l'activité. */
+export function isDefaultLessonTitle(title: string): boolean {
+  return / · (lun|mar|mer|jeu|ven|sam|dim)\. \d{1,2} \S+$/.test(title.trim());
+}
+
+/**
+ * Titre d'un tableau copié depuis un autre : le premier des titres candidats qui nomme vraiment
+ * l'activité (l'original de la bibliothèque d'abord, puis le tableau copié), sinon le titre par
+ * défaut du cours d'arrivée — jamais celui, daté, du cours de départ.
+ */
+export function copiedBoardTitle(lesson: LessonRef, ...candidates: (string | null | undefined)[]): string {
+  for (const c of candidates) {
+    const t = c?.trim();
+    if (t && !isDefaultLessonTitle(t)) return t;
+  }
+  return lessonBoardTitle(lesson);
+}
+
 // ---- Provenance d'une copie (migration 077 : lesson_boards.source_board_id) ----
 
 let sourceColumnMissing = false;
@@ -161,12 +179,23 @@ async function originOf(sourceBoardId: string): Promise<string | null> {
  * s'il en a un, son cours rédigé). `kind` choisit, pour un tableau vide, entre un cours rédigé
  * (éditeur Texte, migration 071) et un tableau blanc classique. `title` remplace le titre par
  * défaut (« 5e B · mar. 10 nov. ») : une activité placée depuis la bibliothèque garde son nom.
+ * Sans `title`, une copie prend le nom de l'activité d'origine (copier vers d'autres cours,
+ * reprendre le tableau d'un autre cours) plutôt que la classe et la date.
  * Si le cours a déjà un tableau (autre onglet, double clic), le tableau créé est supprimé.
  */
 export async function createLessonBoard(userId: string, lesson: LessonRef, sourceBoardId?: string, kind: 'course' | 'board' = 'board', title?: string, chapter?: string | null): Promise<LessonBoard> {
   if (tableMissing) throw new Error('Les tableaux de cours demandent la migration 065');
   const level = levelFromClassName(lesson.className);
-  const board = await createBoard(userId, { title: title?.trim() || lessonBoardTitle(lesson), level, chapter: chapter ?? null }, lesson.classId ?? null);
+  const origin = sourceBoardId ? await originOf(sourceBoardId) : null;
+  let name = title?.trim();
+  if (!name && sourceBoardId) {
+    const [original, source] = await Promise.all([
+      origin && origin !== sourceBoardId ? fetchBoard(origin) : Promise.resolve(null),
+      fetchBoard(sourceBoardId),
+    ]);
+    name = copiedBoardTitle(lesson, original?.title, source?.title);
+  }
+  const board = await createBoard(userId, { title: name || lessonBoardTitle(lesson), level, chapter: chapter ?? null }, lesson.classId ?? null);
   try {
     if (sourceBoardId) {
       // Cours rédigé : ses encarts pointent vers les pages par leur identifiant → on le garde
@@ -180,7 +209,6 @@ export async function createLessonBoard(userId: string, lesson: LessonRef, sourc
     } else if (kind === 'course') {
       await saveCourseDoc(board.id, emptyCourseDoc());
     }
-    const origin = sourceBoardId ? await originOf(sourceBoardId) : null;
     const row = {
       user_id: userId,
       starts_at: minute(lesson.start).toISOString(),
