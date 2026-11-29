@@ -137,7 +137,7 @@ export function BoardRow({
     <>
       <LessonRow
         label="Tableau"
-        summary={lessonBoard ? lessonBoard.title : 'À préparer'}
+        summary={lessonBoard ? (open ? '' : lessonBoard.title) : 'À préparer'}
         tone={lessonBoard ? undefined : 'todo'}
         open={open}
         onToggle={onToggle}
