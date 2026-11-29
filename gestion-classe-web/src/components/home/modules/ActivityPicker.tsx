@@ -41,6 +41,8 @@ interface Props {
   /** Mode « Lier une activité » : présent = on choisit ensuite activité ou correction. */
   onLink?: (target: LinkedActivity) => void;
   onCancel: () => void;
+  /** Dans une fenêtre (fiche du cours) : la fenêtre a son titre et sa croix, toute la liste est visible. */
+  inDialog?: boolean;
 }
 
 /** Rôles qu'on peut lier à un cours : ce qui se projette en classe. */
@@ -50,11 +52,11 @@ const variantsOf = (g: ActivityGroup) => g.members.filter((m) => m.variant !== '
 
 const shortChapter = (chapter: string) => chapter.replace(/^Séquence\s+\d+\s*[—–-]\s*/i, '');
 
-export function ActivityPicker({ userId, level, last, busy, onPick, onEmpty, onLink, onCancel }: Props) {
+export function ActivityPicker({ userId, level, last, busy, onPick, onEmpty, onLink, onCancel, inDialog = false }: Props) {
   const [boards, setBoards] = useState<Board[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(inDialog);
   /** Mode lier : activité choisie, en attente du rôle (activité ou correction). */
   const [chosen, setChosen] = useState<{ group: ActivityGroup; chapter: string; open: CourseVariant } | null>(null);
   const [sent, setSent] = useState<CourseVariant | null>(null);
@@ -79,7 +81,7 @@ export function ActivityPicker({ userId, level, last, busy, onPick, onEmpty, onL
   if (chosen && onLink) {
     const { group, chapter, open } = chosen;
     return (
-      <div className="wtt-pick">
+      <div className={`wtt-pick ${inDialog ? 'wtt-pick--dialog' : ''}`}>
         <div className="wtt-pick__head">
           <span className="wtt-pop__label">Quel tableau ?</span>
           <button type="button" className="wtt__link wtt__link--muted" onClick={onCancel} disabled={busy}>Annuler</button>
@@ -115,14 +117,16 @@ export function ActivityPicker({ userId, level, last, busy, onPick, onEmpty, onL
   }
 
   return (
-    <div className="wtt-pick">
-      <div className="wtt-pick__head">
-        <span className="wtt-pop__label">{linking ? 'Quelle activité lier ?' : 'Quelle activité ?'}</span>
-        <button type="button" className="wtt__link wtt__link--muted" onClick={onCancel} disabled={busy}>Annuler</button>
-      </div>
+    <div className={`wtt-pick ${inDialog ? 'wtt-pick--dialog' : ''}`}>
+      {!inDialog && (
+        <div className="wtt-pick__head">
+          <span className="wtt-pop__label">{linking ? 'Quelle activité lier ?' : 'Quelle activité ?'}</span>
+          <button type="button" className="wtt__link wtt__link--muted" onClick={onCancel} disabled={busy}>Annuler</button>
+        </div>
+      )}
       {!boards && !failed && <span className="wtt-pop__muted">Lecture de la bibliothèque…</span>}
       {failed && <span className="wtt-pop__muted">{linking ? 'Bibliothèque illisible pour le moment.' : 'Bibliothèque illisible : vous pouvez ouvrir un tableau vide.'}</span>}
-      {boards && suggestions.length > 0 && !listing && (
+      {boards && suggestions.length > 0 && (!listing || (inDialog && query.trim() === '')) && (
         <div className="wtt-pick__list">
           {suggestions.map((s) => (
             <button key={s.group.key} type="button" className="wtt-pop__board" onClick={() => choose(s.group, s.chapter, s.open)} disabled={busy}>
@@ -160,7 +164,7 @@ export function ActivityPicker({ userId, level, last, busy, onPick, onEmpty, onL
         </div>
       )}
       <div className="wtt-pick__foot">
-        {boards && sequences.length > 0 && query.trim() === '' && (
+        {boards && sequences.length > 0 && query.trim() === '' && !inDialog && (
           <button type="button" className="wtt__link" onClick={() => setAll((v) => !v)}>{all ? 'Masquer la liste' : 'Toutes les activités'}</button>
         )}
         {onEmpty && <button type="button" className="wtt__link" onClick={onEmpty} disabled={busy}>{busy ? 'Création…' : 'Tableau vide'}</button>}

@@ -233,7 +233,7 @@ function LessonBlock({
   past: boolean;
   current: boolean;
   session: WeekSession | null;
-  /** note écrite sur ce cours depuis l'accueil (null : aucune) */
+  /** titre et note écrits sur ce cours depuis l'accueil (null : rien) */
   note: LessonNote | null;
   /** un tableau a été préparé pour ce cours (migration 065) */
   hasBoard: boolean;
@@ -261,7 +261,7 @@ function LessonBlock({
         past && 'wtt__lesson--past',
         current && 'wtt__lesson--current',
         !lesson.className && 'wtt__lesson--other',
-        note && !note.done && !past && 'wtt__lesson--noted',
+        note?.content && !note.done && !past && 'wtt__lesson--noted',
       ].filter(Boolean).join(' ')}
       style={{
         top: `${top}%`,
@@ -270,7 +270,7 @@ function LessonBlock({
         width: `calc(${100 / lesson.lanes}% - 6px)`,
         ['--lesson-color' as string]: color,
       }}
-      title={[name, lesson.subject, time, lesson.room, canceled ? 'Annulé' : null, note ? `Note : ${note.content}` : null, hasBoard ? 'Tableau préparé' : null].filter(Boolean).join(' · ')}
+      title={[name, lesson.subject, time, lesson.room, canceled ? 'Annulé' : null, note?.title ?? null, note?.content ? `Note : ${note.content}` : null, hasBoard ? 'Tableau préparé' : null].filter(Boolean).join(' · ')}
     >
       <div className="wtt__lesson-name">
         {/* Direction C : la classe en puce teintée par niveau ; un cours sans classe garde son libellé neutre */}
@@ -283,6 +283,7 @@ function LessonBlock({
         {hasBoard && <span className="wtt__lesson-board" title="Tableau préparé" aria-label="Tableau préparé">▤</span>}
       </div>
       {showSubject && <div className="wtt__lesson-sub">{lesson.subject?.toLowerCase()}</div>}
+      {note?.title && <div className="wtt__lesson-title">{note.title}</div>}
       {session && (
         // Séance faite : un point et son titre. Les compteurs +/−/abs sont dans le popover, au tap.
         // Pas d'heure ni de salle : l'axe donne l'heure, la salle est dans l'infobulle.
@@ -291,7 +292,7 @@ function LessonBlock({
           <span className="wtt__lesson-topic">{session.topic || 'faite'}</span>
         </div>
       )}
-      {note && !session && (
+      {note?.content && !session && (
         // Note écrite pour ce cours : en avant tant que le cours n'est pas passé (ni marquée « vue »)
         <div className={`wtt__lesson-note ${note.done || past ? 'wtt__lesson-note--done' : ''}`} title={note.content}>
           <span aria-hidden>📝</span> {note.content.split('\n')[0]}

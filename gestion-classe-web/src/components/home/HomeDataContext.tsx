@@ -26,7 +26,7 @@ import {
 } from '../../lib/timetable/enrichmentQueries';
 import {
   fetchLessonNotes, indexLessonNotes, lessonNoteKey, saveLessonNote, setLessonNoteDone,
-  type LessonNote,
+  type LessonNote, type LessonNoteFields,
 } from '../../lib/timetable/lessonNotesQueries';
 import {
   createLessonBoard, duplicateLessonBoard, fetchLessonBoards, indexLessonBoards, removeLessonBoard,
@@ -142,8 +142,8 @@ export interface HomeData {
 
   /** Notes écrites sur les cours de la semaine affichée, indexées par lessonNoteKey (heure de début + libellé) */
   lessonNotes: Map<string, LessonNote>;
-  /** Crée / remplace / supprime (contenu vide) la note d'un cours */
-  saveNote: (lesson: Pick<TimetableLesson, 'start' | 'end' | 'label' | 'classId' | 'groupId'>, content: string) => Promise<void>;
+  /** Écrit le titre et/ou la note d'un cours (la partie absente est gardée) ; les deux vides = suppression */
+  saveNote: (lesson: Pick<TimetableLesson, 'start' | 'end' | 'label' | 'classId' | 'groupId'>, fields: Partial<LessonNoteFields>) => Promise<void>;
   /** Marque une note « vue » (ou la remet en avant) */
   setNoteDone: (note: LessonNote, done: boolean) => Promise<void>;
 
@@ -339,16 +339,20 @@ export function HomeDataProvider({ children, onOpenBoard, boardVersion = 0 }: {
   // Notes sur les cours (migration 044) : une par cours, indépendantes des séances
   const [lessonNotes, setLessonNotes] = useState<Map<string, LessonNote>>(new Map());
 
-  const saveNote = useCallback(async (lesson: Pick<TimetableLesson, 'start' | 'end' | 'label' | 'classId' | 'groupId'>, content: string) => {
+  const saveNote = useCallback(async (lesson: Pick<TimetableLesson, 'start' | 'end' | 'label' | 'classId' | 'groupId'>, fields: Partial<LessonNoteFields>) => {
     if (!user) return;
-    const saved = await saveLessonNote(user.id, lesson, content);
     const key = lessonNoteKey(lesson.start, lesson.label);
+    const current = lessonNotes.get(key) ?? null;
+    const saved = await saveLessonNote(user.id, lesson, {
+      title: fields.title ?? current?.title ?? '',
+      content: fields.content ?? current?.content ?? '',
+    }, current);
     setLessonNotes(prev => {
       const next = new Map(prev);
       if (saved) next.set(key, saved); else next.delete(key);
       return next;
     });
-  }, [user]);
+  }, [user, lessonNotes]);
 
   const setNoteDone = useCallback(async (note: LessonNote, done: boolean) => {
     await setLessonNoteDone(note.id, done);

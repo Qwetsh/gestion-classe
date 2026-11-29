@@ -2396,12 +2396,13 @@ export type Database = {
           id: string
           label: string
           starts_at: string
+          title: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
           class_id?: string | null
-          content: string
+          content?: string
           created_at?: string
           done?: boolean
           ends_at: string
@@ -2409,6 +2410,7 @@ export type Database = {
           id?: string
           label: string
           starts_at: string
+          title?: string | null
           updated_at?: string
           user_id: string
         }
@@ -2422,6 +2424,7 @@ export type Database = {
           id?: string
           label?: string
           starts_at?: string
+          title?: string | null
           updated_at?: string
           user_id?: string
         }
