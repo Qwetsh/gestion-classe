@@ -8,7 +8,7 @@ Il n'y a pas d'application automatique. Une migration est appliquée à la main,
 
 Règle : **pas de migration en production sans son fichier dans `master`**, et inversement. Le contrôle se fait en comparant ce dossier à la liste des migrations enregistrées (`list_migrations`).
 
-Prochain numéro libre : **106**.
+Prochain numéro libre : **108**.
 
 Après l'avoir appliquée, régénérer la description de la base que lit le code web, et la commiter dans la même PR :
 
@@ -37,6 +37,8 @@ Elle ne contient que les tables et fonctions utilisées par `src/` ; une colonne
 | `076` à `078` | Enregistrées en production sans numéro (`search_courses`, `lesson_board_source`, `course_files`). |
 | `093_*` (deux fichiers) | Deux migrations portent le numéro 093 ; les deux sont appliquées. |
 | `094` et `095` | Appliquées dans l'ordre inverse de leurs numéros, sans conséquence. |
+| `106` | Réservé à `106_escape_game.sql` (journal des escape games), encore sur la branche `feat/escape-journal` quand la 107 est arrivée. |
+| `107_escape_class_top.sql` | Fonction de l'escape game ouverte aux élèves (copie du trimestre du salon). Ne dépend que de `_student_work_resolve`, pas de la 106. |
 
 ## Règles pour écrire une migration
 
