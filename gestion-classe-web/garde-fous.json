@@ -4,7 +4,7 @@
   "grosFichiers": {
     "src/components/classroom/BoardObjectLayer.tsx": 1665,
     "src/components/classroom/Whiteboard.tsx": 4717,
-    "src/components/course/CourseEditor.tsx": 1636,
+    "src/components/course/CourseEditor.tsx": 1635,
     "src/lib/evaluationQueries.ts": 1710,
     "src/pages/Classes.tsx": 1918,
     "src/pages/Students.tsx": 2111,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Board } from '../boardsQueries';
-import { activityTitleKey, findActivityGroup, pickableActivities, searchActivities, suggestActivities } from '../activitySuggest';
+import { activitySiblings, activityTitleKey, findActivityGroup, pickableActivities, searchActivities, suggestActivities } from '../activitySuggest';
 
 let n = 0;
 const board = (title: string, chapter: string | null, extra: Partial<Board> = {}): Board => ({
@@ -120,3 +120,35 @@ describe('findActivityGroup', () => {
   });
 });
 
+
+describe('activitySiblings', () => {
+  const byTitle = (t: string) => library.find((b) => b.title === t)!;
+  const open = (b: Board) => ({ id: b.id, title: b.title, level: b.level, chapter: b.chapter });
+  const variants = (b: Board) => activitySiblings(library, open(b)).map((m) => m.variant);
+
+  it('depuis la fiche, donne ses documents puis sa correction', () => {
+    expect(variants(byTitle('Activité 1 — Volcans'))).toEqual(['documents', 'correction']);
+  });
+
+  it('depuis la correction, donne la fiche et les documents', () => {
+    expect(variants(byTitle('Activité 1 — Volcans (correction)'))).toEqual(['fiche', 'documents']);
+  });
+
+  it('laisse de côté la copie modèle', () => {
+    expect(variants(byTitle('Activité 2 — Séisme'))).toEqual(['correction']);
+  });
+
+  it('retrouve l’activité d’une copie par son titre', () => {
+    expect(activitySiblings(library, { id: 'copie', title: 'Activité 1 — Volcans', level: '4e', chapter: S1 }).map((m) => m.variant)).toEqual(['documents', 'correction']);
+  });
+
+  it('rien pour un original seul, un cours sans séquence ou un document du classeur', () => {
+    expect(variants(byTitle('Activité 3 — Répartition'))).toEqual([]);
+    expect(variants(byTitle('4C · lun. 16 nov.'))).toEqual([]);
+    expect(variants(byTitle('Page de garde — Séquence 1'))).toEqual([]);
+  });
+
+  it('ne mélange pas les niveaux', () => {
+    expect(variants(byTitle('Activité 1 — Autre niveau'))).toEqual([]);
+  });
+});
