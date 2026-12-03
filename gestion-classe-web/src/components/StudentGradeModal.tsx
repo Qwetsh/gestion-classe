@@ -71,6 +71,8 @@ export function StudentGradeModal({ assessment, studentId, onClose, onError }: {
   /** Note en cours de frappe ; null = on affiche la note enregistrée. */
   const [noteText, setNoteText] = useState<string | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
+  /** Fiche réimprimée sans le QR attendu (hors ligne) : on le dit. */
+  const [printNotice, setPrintNotice] = useState<string | null>(null);
   const [savingNote, setSavingNote] = useState(false);
   const [adding, setAdding] = useState(false);
   const [openVersion, setOpenVersion] = useState<string | null>(null);
@@ -286,7 +288,11 @@ export function StudentGradeModal({ assessment, studentId, onClose, onError }: {
                 <button
                   onClick={() => {
                     const sheet = exportableSheets([row]);
-                    if (sheet.length) downloadCorrectionsPdf(assessment, sheet, false, row.student.pseudo);
+                    setPrintNotice(null);
+                    if (sheet.length) {
+                      void downloadCorrectionsPdf(assessment, sheet, false, row.student.pseudo, { qr: 'auto' })
+                        .then(setPrintNotice, () => setPrintNotice('Fiche non téléchargée. Réessaie.'));
+                    }
                   }}
                   style={btn}
                   title="Fiche de correction de cet élève, à imprimer"
@@ -296,6 +302,7 @@ export function StudentGradeModal({ assessment, studentId, onClose, onError }: {
               )}
             </div>
             {noteError && <div style={{ fontSize: 12, color: 'var(--neg)', margin: '-4px 0 10px' }}>{noteError}</div>}
+            {printNotice && <div style={{ fontSize: 12, color: 'var(--warn)', margin: '-4px 0 10px' }}>{printNotice}</div>}
             {withCopies && !hasKit && mode === 'corriger' && (
               <div style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 8 }}>
                 {NO_KIT_HELP}

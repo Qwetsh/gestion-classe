@@ -878,6 +878,61 @@ export type Database = {
         }
         Relationships: []
       }
+      assessment_student_links: {
+        Row: {
+          assessment_id: string
+          created_at: string
+          expires_at: string
+          generation: number
+          id: string
+          student_id: string
+          token_hash: string
+          user_id: string
+        }
+        Insert: {
+          assessment_id: string
+          created_at?: string
+          expires_at: string
+          generation: number
+          id?: string
+          student_id: string
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          assessment_id?: string
+          created_at?: string
+          expires_at?: string
+          generation?: number
+          id?: string
+          student_id?: string
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assessment_student_links_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "pending_makeups"
+            referencedColumns: ["assessment_id"]
+          },
+          {
+            foreignKeyName: "assessment_student_links_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "written_assessments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assessment_student_links_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assessment_unnamed_pages: {
         Row: {
           assessment_id: string
@@ -2587,6 +2642,113 @@ export type Database = {
             columns: ["student_id"]
             isOneToOne: false
             referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      remediation_assignments: {
+        Row: {
+          assessment_id: string
+          soucis: string[]
+          source: string
+          student_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assessment_id: string
+          soucis?: string[]
+          source: string
+          student_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assessment_id?: string
+          soucis?: string[]
+          source?: string
+          student_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remediation_assignments_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "pending_makeups"
+            referencedColumns: ["assessment_id"]
+          },
+          {
+            foreignKeyName: "remediation_assignments_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "written_assessments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remediation_assignments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      remediation_sets: {
+        Row: {
+          assessment_id: string | null
+          created_at: string
+          definition: Json
+          id: string
+          open_to_students: boolean
+          series_id: string | null
+          subject_version: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assessment_id?: string | null
+          created_at?: string
+          definition: Json
+          id?: string
+          open_to_students?: boolean
+          series_id?: string | null
+          subject_version?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assessment_id?: string | null
+          created_at?: string
+          definition?: Json
+          id?: string
+          open_to_students?: boolean
+          series_id?: string | null
+          subject_version?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remediation_sets_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "pending_makeups"
+            referencedColumns: ["assessment_id"]
+          },
+          {
+            foreignKeyName: "remediation_sets_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "written_assessments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remediation_sets_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "assessment_series"
             referencedColumns: ["id"]
           },
         ]

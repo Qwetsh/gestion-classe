@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import jsQR from 'jsqr';
 import {
   appreciation,
   buildCorrectionsPdf,
+  correctionsPageCount,
+  prioritiesText,
+  qrRuns,
   correctionsPdfName,
   evaluationTitle,
   fmt,
@@ -90,5 +94,72 @@ describe('buildCorrectionsPdf', () => {
 
   it('produit une page même sans fiche', () => {
     expect(buildCorrectionsPdf(input([])).getNumberOfPages()).toBe(1);
+  });
+});
+
+describe('QR code personnel (lot 3)', () => {
+  const URL = 'https://qwetsh.github.io/gestion-classe/e#Ab-dEfGhIj_lMnOpQrSt';
+  const input = (sheets: CorrectionSheet[]) => ({ assessmentName: 'Devoir commun', className: '3A', sheets, summary: false });
+  const withQr = (s: CorrectionSheet, priorites: string[] | null = ['Lire des anticorps', 'Les ganglions']): CorrectionSheet => ({ ...s, qrUrl: URL, priorites });
+
+  it('le QR tracé se relit et rend l’adresse exacte (version 4 au plus)', () => {
+    const { size, version, runs } = qrRuns(URL);
+    expect(version).toBeLessThanOrEqual(4);
+    // Image du QR telle que tracée dans le PDF : 4 px par module, marge blanche de 4 modules
+    const px = 4;
+    const side = (size + 8) * px;
+    const img = new Uint8ClampedArray(side * side * 4).fill(255);
+    for (const [r, c, len] of runs) {
+      for (let y = (r + 4) * px; y < (r + 5) * px; y++) {
+        for (let x = (c + 4) * px; x < (c + 4 + len) * px; x++) {
+          const i = (y * side + x) * 4;
+          img[i] = img[i + 1] = img[i + 2] = 0;
+        }
+      }
+    }
+    expect(jsQR(img, side, side)?.data).toBe(URL);
+  });
+
+  it('écrit les priorités numérotées, ou le titre seul', () => {
+    expect(prioritiesText(['Un', 'Deux', 'Trois'])).toBe('1. Un ; 2. Deux ; 3. Trois');
+    expect(prioritiesText(['Pour aller plus loin'])).toBe('Pour aller plus loin');
+  });
+
+  it('dessine le QR et la ligne « Tes priorités » sur la fiche, pas la note sur le QR', () => {
+    const pdf = buildCorrectionsPdf(input([withQr(sheet('Léa', 14, details([1, 0, 1])))])).output();
+    expect(pdf).toContain('Tes priorit');
+    expect(pdf).toContain('1. Lire des anticorps ; 2. Les ganglions');
+    expect(pdf).toContain('Ta correction');
+    // Sans adresse : ni QR ni légende
+    const plain = buildCorrectionsPdf(input([sheet('Léa', 14, details([1, 0, 1]))])).output();
+    expect(plain).not.toContain('Ta correction');
+    expect(plain).not.toContain('Tes priorit');
+  });
+
+  it('garde deux fiches courtes par page avec le QR', () => {
+    const short = [1, 2, 3, 4].map((i) => withQr(sheet(`Élève ${i}`, 12, details([1, 0, 1]))));
+    expect(correctionsPageCount(input(short))).toBe(2);
+  });
+
+  it('garde une fiche par page pour un long barème, avec le QR comme sans', () => {
+    const long = [1, 2, 3].map((i) => sheet(`Élève ${i}`, 12, details(Array(19).fill(0.5))));
+    expect(correctionsPageCount(input(long.map((s) => withQr(s))))).toBe(3);
+  });
+
+  it('peut faire passer de deux fiches à une par page : le nombre de pages le montre', () => {
+    // On allonge les commentaires jusqu’à la limite : deux fiches tiennent sans QR, plus avec
+    let found = false;
+    for (const n of [6, 8]) {
+      for (let words = 0; words <= 40 && !found; words += 4) {
+        const d = details(Array(n).fill(0.5));
+        d.questions.forEach((q) => { q.commentaire = 'mot '.repeat(words); });
+        const pair = [sheet('A', 10, d), sheet('B', 10, d)];
+        const without = correctionsPageCount(input(pair));
+        const withIt = correctionsPageCount(input(pair.map((s) => withQr(s))));
+        expect(withIt).toBeGreaterThanOrEqual(without);
+        if (without === 1 && withIt === 2) found = true;
+      }
+    }
+    expect(found).toBe(true);
   });
 });
