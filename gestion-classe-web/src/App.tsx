@@ -38,6 +38,7 @@ import {
   Productions,
   LiveActivity,
   CopyDepot,
+  EvalStudent,
 } from './lazyPages';
 import { PageLoading } from './components/PageLoading';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -66,6 +67,8 @@ function App() {
         <Route path="/d/:token" element={<MobileDocument />} />
         {/* Envoi d'une copie depuis le téléphone (QR code de « Ajouter une copie », jeton dans le #) */}
         <Route path="/depot" element={<CopyDepot />} />
+        {/* QR code personnel de la fiche de correction : correction et priorités d'un élève (jeton dans le #) */}
+        <Route path="/e" element={<EvalStudent />} />
 
         {/* Protected routes */}
         <Route

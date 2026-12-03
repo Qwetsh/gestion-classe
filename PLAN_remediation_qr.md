@@ -134,11 +134,12 @@ Pour `/eleve` : deux RPC sur le modèle exact de `get_student_grades` (mêmes pa
 - Ce lot sert trois fois : les élèves ont quelque chose tout de suite ; le contenu est testé avant le code ; la version papier reste la solution pour l'élève sans téléphone.
 
 ### Lot 1 — Base de données et fonction Edge
-**Écrit le 03/12/2026 sur une branche, testé dans une base en mémoire, rien d'appliqué en production** (voir § 11).
+**Écrit le 03/12/2026, testé dans une base en mémoire ; migration 108 appliquée et `eval-eleve` déployée en production le 03/12/2026 avec l'accord de Thomas (PR #236)** (voir § 11).
 Les quatre tables, `_assessment_release`, `eval-eleve`. Rien d'existant n'est modifié. Tests : chaque niveau de verrou ; jeton inconnu, expiré, d'une ancienne génération → même réponse neutre ; un professeur ne voit pas les liens d'un autre ; non-divergence avec `get_student_grades`.
 
 ### Lot 2 — La page du QR et le lecteur, trois types
 Route `/e#<jeton>`, en lecture seule : « Mes priorités », « Tous les exercices », `qcm`, `vrai_faux`, `ordre`, `modele`. Progression gardée dans le téléphone. Test : parcours complet sur un téléphone avec un élève de test ; page sans note ; rien n'est écrit en base.
+**Écrit le 03/12/2026 sur une branche, pas encore en ligne.** Le titre de section est « Tes priorités » (la règle du § 3, pas « Mes »). Les exercices des autres types (`trous`, `tri`, `construire`) sont comptés et renvoyés au livret papier jusqu'au lot 4. Essayé dans un navigateur en taille téléphone, avec la réponse de la fonction simulée à partir de l'exemple anonyme des tests ; pas encore essayé avec un vrai lien ni sur un vrai téléphone.
 
 ### Lot 3 — Le QR sur la fiche (après accord sur la règle, § 4.5)
 - Case « QR code personnel » dans `ExportCorrectionsDialog`, et le même chemin pour la réimpression d'un seul élève.
