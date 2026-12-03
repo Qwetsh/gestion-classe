@@ -134,7 +134,7 @@ Pour `/eleve` : deux RPC sur le modèle exact de `get_student_grades` (mêmes pa
 - Ce lot sert trois fois : les élèves ont quelque chose tout de suite ; le contenu est testé avant le code ; la version papier reste la solution pour l'élève sans téléphone.
 
 ### Lot 1 — Base de données et fonction Edge
-**Écrit le 03/12/2026, testé dans une base en mémoire ; migration 108 appliquée et `eval-eleve` déployée en production le 03/12/2026 avec l'accord de Thomas (PR #236)** (voir § 11).
+**Écrit le 03/12/2026, testé dans une base en mémoire ; migration 108 appliquée et `eval-eleve` déployée en production le 03/12/2026 avec l'accord de Thomas ; PR #236 fusionnée le 03/12/2026** (voir § 11).
 Les quatre tables, `_assessment_release`, `eval-eleve`. Rien d'existant n'est modifié. Tests : chaque niveau de verrou ; jeton inconnu, expiré, d'une ancienne génération → même réponse neutre ; un professeur ne voit pas les liens d'un autre ; non-divergence avec `get_student_grades`.
 
 ### Lot 2 — La page du QR et le lecteur, trois types
