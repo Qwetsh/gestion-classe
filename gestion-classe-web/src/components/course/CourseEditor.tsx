@@ -31,6 +31,7 @@ import { CourseVersionPreview } from './CourseVersionPreview';
 import { CourseNameDialog } from './CourseNameDialog';
 import { CourseFindBar } from './CourseFindBar';
 import { CourseOutline } from './CourseOutline';
+import { CourseSiblings } from './CourseSiblings';
 import { CourseSheetChrome } from './CourseSheetChrome';
 import { CourseHeaderFooterDialog } from './CourseHeaderFooterDialog';
 import { formatHeaderDate } from './courseHeaderFooter';
@@ -41,7 +42,7 @@ import { CoursePrintDialog } from './CoursePrintDialog';
 import { CourseShareDialog } from './CourseShareDialog';
 import { CourseMobileStatus } from './CourseMobileStatus';
 import { buildTwoUp, printClasses, type PrintOptions } from './coursePrint';
-import { COL_W, MARGIN, PAGE_H, PAGE_W, SHEET_GAP } from '../../lib/course/coursePage';
+import { COL_W, MARGIN, MM, PAGE_H, PAGE_W, SHEET_GAP } from '../../lib/course/coursePage';
 import { updateBoard } from '../../lib/boardsQueries';
 import { uploadBoardImage } from '../../lib/boardImport';
 import { fetchLessonBoardByBoardId } from '../../lib/timetable/lessonBoardsQueries';
@@ -54,7 +55,6 @@ import { CourseQrDialog } from './CourseQrDialog';
 import { CourseImageSearch } from './CourseImageSearch';
 import { CourseClassWritings } from './CourseClassWritings';
 import { fetchCourseVersos, type ClassVerso } from '../../lib/boardVersos';
-import { MM } from '../../lib/course/coursePage';
 import { mobileEligible, mobileUrl } from '../../lib/mobileVersion';
 import { ensureMobileToken, findMobileToken, mobileLinksUnavailable, resolveMobileTarget } from '../../lib/mobileVersionQueries';
 import { CourseMobileQr } from './CourseMobileQr';
@@ -1420,9 +1420,7 @@ function CourseEditorInner({ boardId, userId, loaded, startInScreens, onClose }:
       )}
 
       <div className={`ce-main ${versionsOpen ? 'has-versions' : ''}`}>
-      {showOutline && (
-        <CourseOutline editor={editor} numbering={settings.numbering} onGo={goToHeading} onClose={toggleOutline} />
-      )}
+      {showOutline && <CourseOutline editor={editor} numbering={settings.numbering} onGo={goToHeading} onClose={toggleOutline} />}
       <div className="ce-desk" ref={deskRef} onScroll={onDeskScroll}>
         <div className="ce-sheets-outer" style={{ width: PAGE_W * zoom, height: sheetsH * zoom }}>
           <div ref={sheetsRef} className="ce-sheets" style={{ width: PAGE_W, height: sheetsH, transform: `scale(${zoom})` }} onMouseDown={onSheetsMouseDown}>
@@ -1449,6 +1447,7 @@ function CourseEditorInner({ boardId, userId, loaded, startInScreens, onClose }:
           </div>
         </div>
       </div>
+        <CourseSiblings userId={userId} boardId={boardId} title={title} level={loaded.level} chapter={loaded.chapter} />
         {preview && (
           <CourseVersionPreview
             key={preview.version.id}

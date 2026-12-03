@@ -126,3 +126,23 @@ export function findActivityGroup(sequences: PickableSequence[], title: string, 
   }
   return null;
 }
+
+/** Ce qu'il faut d'un cours ouvert pour retrouver son activité. */
+export interface OpenCourse { id: string; title: string; level: string | null; chapter: string | null }
+
+/**
+ * Les autres originaux de l'activité d'un cours ouvert dans l'éditeur (ses documents, sa
+ * correction, sa fiche…), pour les lire à côté sans les ouvrir. Retrouvés dans le niveau et la
+ * séquence du cours, d'abord par son identifiant, sinon par son titre (copie d'un original). La
+ * copie modèle n'en fait pas partie ; un cours sans séquence n'a pas d'activité.
+ */
+export function activitySiblings(boards: Board[], course: OpenCourse): ActivityGroup['members'] {
+  if (!course.chapter) return [];
+  const sequence = pickableActivities(boards, course.level).find((s) => s.chapter === course.chapter);
+  if (!sequence) return [];
+  const group = sequence.groups.find((g) => g.members.some((m) => m.board.id === course.id))
+    ?? findActivityGroup([sequence], course.title, course.chapter)?.group;
+  if (!group) return [];
+  const own = splitVariant(course.title).variant;
+  return group.members.filter((m) => m.board.id !== course.id && m.variant !== own && m.variant !== 'copie');
+}
