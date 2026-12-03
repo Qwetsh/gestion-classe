@@ -148,6 +148,8 @@ export function CopyViewer({ assessment, onError, onChanged, refreshKey = 0, ope
   // Avec des scans, la transcription est un onglet à côté de la correction ; sans scan, elle
   // prend la place des pages.
   const [sideTab, setSideTab] = useState<'correction' | 'transcription'>('correction');
+  /** Fiche réimprimée sans le QR attendu (hors ligne) : on le dit. */
+  const [printNotice, setPrintNotice] = useState<string | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -408,7 +410,11 @@ export function CopyViewer({ assessment, onError, onChanged, refreshKey = 0, ope
                 <button
                   onClick={() => {
                     const sheet = exportableSheets([selected]);
-                    if (sheet.length) downloadCorrectionsPdf(assessment, sheet, false, selected.student.pseudo);
+                    setPrintNotice(null);
+                    if (sheet.length) {
+                      void downloadCorrectionsPdf(assessment, sheet, false, selected.student.pseudo, { qr: 'auto' })
+                        .then(setPrintNotice, () => setPrintNotice('Fiche non téléchargée. Réessaie.'));
+                    }
                   }}
                   style={btn}
                   title="Fiche de correction de cet élève, à imprimer"
@@ -446,6 +452,7 @@ export function CopyViewer({ assessment, onError, onChanged, refreshKey = 0, ope
                 </a>
               )}
             </div>
+            {printNotice && <div style={{ fontSize: 12, color: 'var(--warn)', marginBottom: 8 }}>{printNotice}</div>}
             {!hasKit && correctionMode({ pages: selected.pages.length, grade: selected.grade }) === 'corriger' && (
               <div style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 8 }}>
                 {NO_KIT_HELP}

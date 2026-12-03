@@ -7,9 +7,14 @@
  * Données : assessment_grades.grade + details (format v1). Jamais la transcription ni les
  * points à arbitrer (réservés au prof). Aucun accès au DOM : testable et utilisable hors
  * navigateur.
+ *
+ * QR code personnel (PLAN_remediation_qr.md, lot 3) : si la fiche a une adresse (`qrUrl`), un QR
+ * de 17 mm en haut à droite mène l'élève à sa correction et à ses exercices (page /e, sans la
+ * note) ; ses priorités de remédiation, s'il en a, sont écrites à gauche du QR.
  */
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import QRCode from 'qrcode';
 import { levelScore, type GradeDetails } from './gradeDetails';
 
 export interface CorrectionSheet {
@@ -18,6 +23,10 @@ export interface CorrectionSheet {
   grade: number | null;
   validated: boolean;
   details: GradeDetails;
+  /** Adresse du QR code personnel (page /e#<jeton>) ; pas de QR si absente. */
+  qrUrl?: string | null;
+  /** Titres des priorités de remédiation, dans l'ordre (3 au plus) ; pas de ligne si absents. */
+  priorites?: string[] | null;
 }
 
 export interface CorrectionsPdfInput {
@@ -101,6 +110,45 @@ export function evaluationTitle(rawDetails: unknown[]): string | null {
     if (typeof t === 'string' && t.trim()) return t.trim();
   }
   return null;
+}
+
+/* ---------- QR code ---------- */
+
+/** Côté du QR code imprimé (mm), modules seuls ; la marge blanche autour est laissée vide. */
+export const QR_SIZE = 17;
+
+/**
+ * Modules noirs d'un QR code (correction M, pour résister à la photocopie), par suites d'une
+ * même ligne : [ligne, colonne, longueur]. `size` : modules par côté.
+ */
+export function qrRuns(text: string): { size: number; version: number; runs: [number, number, number][] } {
+  const qr = QRCode.create(text, { errorCorrectionLevel: 'M' });
+  const { size, data } = qr.modules;
+  const runs: [number, number, number][] = [];
+  for (let r = 0; r < size; r++) {
+    let c = 0;
+    while (c < size) {
+      if (!data[r * size + c]) { c++; continue; }
+      let end = c;
+      while (end < size && data[r * size + end]) end++;
+      runs.push([r, c, end - c]);
+      c = end;
+    }
+  }
+  return { size, version: qr.version, runs };
+}
+
+function drawQr(doc: Doc, text: string, x: number, y: number, side: number): void {
+  const { size, runs } = qrRuns(text);
+  const m = side / size;
+  doc.setFillColor(0, 0, 0);
+  // Un léger débord (0,02 mm) évite les fils blancs entre deux lignes à l'impression
+  for (const [r, c, len] of runs) doc.rect(x + c * m, y + r * m, len * m + 0.02, m + 0.02, 'F');
+}
+
+/** « 1. … ; 2. … ; 3. … », ou le titre seul s'il n'y en a qu'un. */
+export function prioritiesText(titles: readonly string[]): string {
+  return titles.length === 1 ? titles[0] : titles.map((t, i) => `${i + 1}. ${t}`).join(' ; ');
 }
 
 /* ---------- mise en page ---------- */
@@ -209,12 +257,32 @@ function drawSheet(doc: Doc, s: CorrectionSheet, input: CorrectionsPdfInput, y: 
   const d = s.details;
   const total = d.baremeTotal ?? d.questions.reduce((sum, q) => sum + q.bareme, 0);
 
+  // QR en haut à droite : l'en-tête (nom, éval, priorités) se range à sa gauche
+  const qrTop = y + 1;
+  const headW = s.qrUrl ? width - QR_SIZE - 5 : width;
   y = heading(doc, `${s.pseudo}  —  ${fmt(s.grade)}/20`, y + 4, 12) + 1;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...GREY);
-  doc.text(pdfText(`${input.evaluationTitle || input.assessmentName} — ${input.className}${d.version ? ` — sujet ${d.version}` : ''}`), MARGIN, y);
-  y += 4;
+  const evalLine: string[] = doc.splitTextToSize(
+    pdfText(`${input.evaluationTitle || input.assessmentName} — ${input.className}${d.version ? ` — sujet ${d.version}` : ''}`),
+    headW,
+  );
+  doc.text(evalLine, MARGIN, y);
+  y += 4 + (evalLine.length - 1) * 3.4;
+  if (s.priorites && s.priorites.length > 0) {
+    y = paragraph(doc, [{ text: 'Tes priorités : ', bold: true }, { text: prioritiesText(s.priorites) }], y + 0.5, headW, 8.5);
+  }
+  if (s.qrUrl) {
+    const qrX = pageW - MARGIN - QR_SIZE;
+    drawQr(doc, s.qrUrl, qrX, qrTop, QR_SIZE);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(5.5);
+    doc.setTextColor(...GREY);
+    // Légende à 2 mm sous le QR (marge blanche que les lecteurs demandent)
+    doc.text('Ta correction', qrX + QR_SIZE / 2, qrTop + QR_SIZE + 3.4, { align: 'center' });
+    y = Math.max(y, qrTop + QR_SIZE + 4.6);
+  }
   if (d.noteForcee) {
     y = paragraph(doc, [{ text: `Note fixée par ton professeur. Le détail ci-dessous (${fmt(d.noteBrute)}/${fmt(total)}) sert à repérer ce qui est réussi et ce qui reste à travailler.` }], y, width);
   } else if (Math.abs(total - 20) > 1e-9 && d.noteBrute !== null) {
@@ -315,6 +383,11 @@ function drawSummary(doc: Doc, input: CorrectionsPdfInput): void {
       columnStyles: { 1: { halign: 'center', cellWidth: 20 }, 2: { halign: 'center', cellWidth: 32 } },
     });
   }
+}
+
+/** Nombre de pages du PDF (pour annoncer avant l'export ce que le QR change). */
+export function correctionsPageCount(input: CorrectionsPdfInput): number {
+  return buildCorrectionsPdf(input).getNumberOfPages();
 }
 
 /** Le PDF complet (récapitulatif facultatif, puis les fiches). */
