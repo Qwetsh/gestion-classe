@@ -37,6 +37,7 @@ const load = {
   productions: () => import('./pages/Productions'),
   liveActivity: () => import('./pages/LiveActivity'),
   copyDepot: () => import('./pages/CopyDepot'),
+  evalStudent: () => import('./pages/EvalStudent'),
 };
 
 // Pages élèves et pages publiques
@@ -44,6 +45,7 @@ export const StudentDashboard = lazyPage(load.studentDashboard, 'StudentDashboar
 export const StudentBinder = lazyPage(load.studentBinder, 'StudentBinder');
 export const MobileDocument = lazyPage(load.mobileDocument, 'MobileDocument');
 export const CopyDepot = lazyPage(load.copyDepot, 'CopyDepot');
+export const EvalStudent = lazyPage(load.evalStudent, 'EvalStudent');
 
 // Pages enseignant
 export const Dashboard = lazyPage(load.dashboard, 'Dashboard');
