@@ -26,6 +26,11 @@ verify_jwt = false
 [functions.depot-cours]
 verify_jwt = false
 
+# QR code personnel de la fiche de correction : la page du QR n'a pas de session (jeton du lien),
+# le professeur est vérifié à la main (auth.getUser) pour créer ou couper les liens.
+[functions.eval-eleve]
+verify_jwt = false
+
 [functions.pronote-proxy]
 verify_jwt = false
 

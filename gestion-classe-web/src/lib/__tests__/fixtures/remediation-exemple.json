@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "evaluation": "Évaluation d'essai — la digestion",
+  "niveau": "5e",
+  "version": "v1",
+  "plafond": 3,
+  "sans_souci": "plus-loin",
+  "priorite_si_insuffisante": { "competence": "Restituer mes connaissances", "max": 2 },
+  "livret": { "titre": "Évaluation d'essai — Je m'entraîne", "fichier": "essai-je-mentraine" },
+  "soucis": [
+    {
+      "cle": "organes",
+      "numero": 1,
+      "titre": "Nommer les organes du tube digestif",
+      "competence": "Restituer mes connaissances",
+      "declencheur": { "questions": ["Q1 Les organes"], "seuil": 0.5 },
+      "rappel": "Le tube digestif va de la bouche à l'anus.",
+      "exercices": [
+        { "id": "organes-1", "type": "qcm", "consigne": "Quel organe ne fait pas partie du tube digestif ?",
+          "choix": ["L'estomac", "Le foie", "L'intestin grêle", "L'œsophage"], "bonne": 1,
+          "explication": "Le foie produit la bile, mais les aliments ne le traversent pas." },
+        { "id": "organes-2", "type": "ordre", "consigne": "Remets les organes dans l'ordre du trajet des aliments.",
+          "elements": ["Bouche", "Œsophage", "Estomac", "Intestin grêle", "Gros intestin"], "affichage": [2, 0, 4, 1, 3] },
+        { "id": "organes-3", "type": "vrai_faux", "consigne": "Vrai ou faux ?",
+          "affirmations": [
+            { "texte": "Les aliments passent par l'estomac.", "vrai": true },
+            { "texte": "Les aliments passent par le foie.", "vrai": false,
+              "corrections": ["Ce n'est pas le foie.", "Les aliments ne passent pas par le foie : il déverse la bile dans l'intestin."],
+              "bonne": 1, "piege": 0 }
+          ] }
+      ]
+    },
+    {
+      "cle": "absorption",
+      "numero": 2,
+      "titre": "Expliquer le passage des nutriments dans le sang",
+      "competence": "Exploiter des documents",
+      "declencheur": { "questions": ["Q3 Absorption", "Q4 Villosités"], "seuil": 0.5 },
+      "pourquoi": "Tu as perdu des points aux questions 3 et 4.",
+      "document": { "titre": "Surface de l'intestin grêle", "entetes": ["Paroi", "Surface (m²)"],
+                    "lignes": [["Lisse", "0,5"], ["Avec villosités", "200"]], "note": "Valeurs arrondies." },
+      "exercices": [
+        { "id": "absorption-1", "type": "trous", "consigne": "Complète le texte.",
+          "texte": "Les ___ passent de l'intestin grêle dans le ___ .", "banque": ["nutriments", "sang", "air"],
+          "reponses": ["nutriments", "sang"] },
+        { "id": "absorption-2", "type": "tri", "consigne": "Range chaque phrase.",
+          "colonnes": ["Je vois", "Je sais", "Donc"],
+          "elements": [["La surface passe de 0,5 à 200 m².", 0], ["Les villosités sont irriguées.", 1], ["L'absorption est très efficace.", 2]] },
+        { "id": "absorption-3", "type": "construire", "consigne": "Construis la comparaison.",
+          "valeur": ["200 m²", "0,5 m²"], "reference": ["une paroi lisse", "une paroi à villosités"],
+          "mot": ["plus grande", "plus petite"], "bonne": [0, 0, 0],
+          "phrase": "Avec les villosités, la surface est de 200 m², bien plus grande qu'une paroi lisse." }
+      ]
+    },
+    {
+      "cle": "rediger",
+      "numero": 3,
+      "titre": "Rédiger une explication complète",
+      "competence": "Rédiger une explication",
+      "declencheur": { "questions": ["Q5 Synthèse"], "seuil": 0.5 },
+      "exercices": [
+        { "id": "rediger-1", "type": "modele", "consigne": "Explique sur ton cahier ce que devient une tartine.",
+          "modele": "La tartine est découpée dans la bouche, digérée dans l'estomac et l'intestin grêle, puis ses nutriments passent dans le sang.",
+          "points": ["J'ai cité les organes dans l'ordre.", "J'ai parlé des nutriments.", "J'ai dit qu'ils passent dans le sang."] }
+      ]
+    },
+    {
+      "cle": "plus-loin",
+      "numero": 4,
+      "titre": "Pour aller plus loin",
+      "competence": "Exploiter des documents",
+      "declencheur": null,
+      "exercices": [
+        { "id": "plus-loin-1", "type": "qcm", "consigne": "Pourquoi mâcher longtemps aide-t-il la digestion ?",
+          "choix": ["Les morceaux sont plus petits.", "La salive refroidit les aliments."], "bonne": 0 }
+      ]
+    }
+  ]
+}
