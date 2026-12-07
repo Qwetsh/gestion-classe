@@ -9,7 +9,7 @@ import type { JSONContent } from '@tiptap/core';
 import { MM } from '../course/coursePage';
 import { splitVariant } from '../courseLibrary';
 import { MOBILE_TOKEN, PHONE_FULL_IMAGE, QR_INSET, linkEligible, linkTarget, mobileEligible, mobileTarget, mobileUrl, newMobileToken, phoneContent, qrBox, qrModules, shareEligible } from '../mobileVersion';
-import { mobileDoc } from '../../../../supabase/functions/version-mobile/rules';
+import { isTeacherNote, mobileDoc } from '../../../../supabase/functions/version-mobile/rules';
 
 const ORIGIN = 'https://qwetsh.github.io';
 const BASE = '/gestion-classe/';
@@ -280,5 +280,64 @@ describe('lien de partage en lecture seule (cahier de texte)', () => {
     expect(text).not.toMatch(/writingZone|"dots"/);
     expect(out.content).toHaveLength(2);
     expect(out.content?.[1]).toEqual({ type: 'callout', content: [{ type: 'paragraph' }] });
+  });
+});
+
+describe('note du professeur : ne sort par aucun lien', () => {
+  const run = (text: string, bold = false): JSONContent => ({ type: 'text', text, ...(bold ? { marks: [{ type: 'bold' }] } : {}) });
+  const para = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', content });
+  const cell = (...content: JSONContent[]): JSONContent => ({ type: 'tableCell', attrs: { colspan: 1, rowspan: 1, backgroundColor: '#FFF2F2' }, content });
+  // La forme des corrections de 5e (07/12/2026) : un tableau d'une case, fond rose, « Note professeur : » en gras
+  const note = (label = 'Note professeur : '): JSONContent => ({
+    type: 'table',
+    attrs: { tableStyle: 'grid' },
+    content: [{ type: 'tableRow', content: [cell(para(run(label, true), run('activité refaite pour tenir en une séance ; question 3 : SECRET-PROF.')))] }],
+  });
+  const doc = (...content: JSONContent[]) => ({ version: 3, content: { type: 'doc', content } });
+
+  it('retire le tableau de la note, par le lien de partage comme par le QR code', () => {
+    const d = doc(para(run('Réponse rédigée attendue.')), note(), para(run('Bilan')));
+    for (const kind of ['share', 'qr'] as const) {
+      const out = JSON.stringify(mobileDoc(d, kind)!.content);
+      expect(out, kind).not.toMatch(/Note professeur|SECRET-PROF/);
+      expect(out, kind).toContain('Réponse rédigée attendue.');
+      expect(out, kind).toContain('Bilan');
+    }
+  });
+
+  it('reconnaît les variantes de l’étiquette, pictogramme devant compris', () => {
+    for (const label of ['Note professeur : ', '👩‍🏫 Note professeur : ', 'Note du professeur : ', 'NOTE PROFESSEUR : ', 'Note pour l’enseignant : ', 'Note prof : ', "Notes de l'enseignante : "])
+      expect(isTeacherNote(note(label)), label).toBe(true);
+    // L'étiquette coupée en deux morceaux de texte (gras, puis normal)
+    expect(isTeacherNote(para(run('Note ', true), run('professeur : à voir')))).toBe(true);
+    // Un texte d'élève qui parle de la note du professeur n'est pas une note
+    for (const text of ['La note du professeur est sur 20.', 'Note : /20', 'Commentaire du professeur :', 'Notez la professeure : elle parle.'])
+      expect(isTeacherNote(para(run(text))), text).toBe(false);
+  });
+
+  it('une note dans une case suivante vide la case, une note en ligne suivante retire la ligne', () => {
+    const table: JSONContent = {
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell(para(run('Document 1'))), cell(para(run('Note professeur : SECRET-PROF')))] },
+        { type: 'tableRow', content: [cell(para(run('Note du professeur : SECRET-PROF'))), cell(para(run('suite SECRET-PROF')))] },
+      ],
+    };
+    const out = mobileDoc(doc(table), 'share')!.content.content as JSONContent[];
+    expect(JSON.stringify(out)).not.toContain('SECRET-PROF');
+    expect(out[0].content).toHaveLength(1);
+    expect(out[0].content![0].content).toHaveLength(2);
+    expect(out[0].content![0].content![1].content).toEqual([{ type: 'paragraph' }]);
+  });
+
+  it('un encadré ou un paragraphe qui commence par l’étiquette est retiré aussi', () => {
+    const d = doc(
+      { type: 'callout', content: [para(run('Note professeur : SECRET-PROF'))] },
+      para(run('Note pour le professeur : SECRET-PROF')),
+      { type: 'callout', content: [para(run('À retenir')), para(run('Note professeur : SECRET-PROF'))] },
+    );
+    const out = mobileDoc(d, 'share')!.content;
+    expect(JSON.stringify(out)).not.toContain('SECRET-PROF');
+    expect(out.content).toEqual([{ type: 'callout', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'À retenir' }] }] }]);
   });
 });

@@ -276,6 +276,13 @@ describe('publicDoc — d’un cours, seulement le texte et sa mise en page', ()
     expect(publicDoc({ version: 1, content: nest(80, { type: 'paragraph' }) })).toBeNull();
   });
 
+  it('la note du professeur d’une correction ne sort pas', () => {
+    const note = { type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', attrs: { backgroundColor: '#FFF2F2' }, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Note professeur : ', marks: [{ type: 'bold' }] }, { type: 'text', text: 'SECRET-PROF' }] }] }] }] };
+    const doc = publicDoc({ version: 1, content: { type: 'doc', content: [...content.content, note] } });
+    expect(doc).toEqual({ version: 1, content });
+    expect(JSON.stringify(doc)).not.toMatch(/Note professeur|SECRET-PROF/);
+  });
+
   it('les images ne sont signées que sous le dossier du professeur', () => {
     const deep = { type: 'doc', content: [{ type: 'table', content: [{ type: 'image', attrs: { path: 'prof/import/a.jpg' } }, { type: 'image', attrs: { path: 'autre/import/b.jpg' } }, { type: 'image', attrs: { src: 'https://exemple.fr/c.png' } }] }] };
     expect(imagePaths(deep)).toEqual(['prof/import/a.jpg', 'autre/import/b.jpg']);

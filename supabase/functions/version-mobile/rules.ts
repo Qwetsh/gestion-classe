@@ -7,7 +7,8 @@
  *    accessibles par un lien. Le titre est relu à chaque appel : un cours renommé après coup
  *    « … (correction) » n'est plus servi, même si son jeton existe.
  *  - D'un cours, seuls le texte et sa mise en page sortent : jamais ses écrans (les corrections
- *    projetées en classe), ses liens vers un site ou une app, ni les annotations du professeur.
+ *    projetées en classe), ses liens vers un site ou une app, ni les annotations du professeur,
+ *    ni ses notes (« Note professeur : … », isTeacherNote), par aucune des deux sortes de lien.
  *    Les encarts (pages de tableau blanc), les zones d'écriture et les pointillés de réponse
  *    restent sur le serveur : ils ne servent à rien sur un téléphone.
  */
@@ -106,16 +107,79 @@ function prune(node: Record<string, unknown>, depth: number, dropped: Set<string
   return { ...node, content };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Note du professeur
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Étiquette d'une note du professeur, au début d'un bloc : « Note professeur : », « Note du
+ * professeur : », « Note pour l'enseignant : »… (un pictogramme ou une puce devant est permis).
+ * Les deux-points sont exigés : un texte d'élève qui parle de la note du professeur ne commence
+ * pas ainsi.
+ */
+const TEACHER_NOTE = /^[^\p{L}\p{N}]*notes?\s+(?:(?:du|des|aux|de\s+la|pour\s+(?:le|la|les))\s+|(?:de|pour|à)\s+l['’]\s*)?(?:prof(?:esseure?s?|s)?|enseignante?s?)\s*:/iu;
+
+/** Le début du texte d'un nœud (les 80 premiers caractères suffisent à lire l'étiquette). */
+function leadingText(node: Record<string, unknown>, depth = 0, acc = ''): string {
+  if (acc.length >= 80 || depth > MAX_DEPTH) return acc;
+  if (typeof node.text === 'string') return acc + node.text;
+  if (!Array.isArray(node.content)) return acc;
+  for (const child of node.content) {
+    if (!isRecord(child)) continue;
+    acc = leadingText(child, depth + 1, acc);
+    if (acc.length >= 80) break;
+  }
+  return acc;
+}
+
+/**
+ * Ce bloc est-il une note du professeur ? Rien ne la distingue dans le document (pas de nœud à
+ * part) : c'est un encadré ou un tableau d'une case, sur fond rose, dont le texte commence par
+ * « Note professeur : » (ainsi écrite dans les corrections depuis novembre 2026). Elle s'imprime
+ * avec la fiche, mais ne doit jamais sortir vers un élève.
+ */
+export function isTeacherNote(node: unknown): boolean {
+  return isRecord(node) && TEACHER_NOTE.test(leadingText(node));
+}
+
+const CELLS = new Set(['tableCell', 'tableHeader']);
+
+/**
+ * Copie d'un document sans ses notes du professeur ; null si le document est trop profond pour
+ * être relu en entier. Le bloc retiré est le plus grand qui commence par l'étiquette : le tableau
+ * entier quand la note est dans sa première case, la ligne quand c'est une ligne suivante. Une
+ * case est vidée sans être retirée (le tableau garderait des lignes inégales).
+ */
+export function withoutTeacherNotes(node: Record<string, unknown>, depth = 0): Record<string, unknown> | null {
+  if (depth > MAX_DEPTH) return null;
+  if (!Array.isArray(node.content)) return { ...node };
+  const content: unknown[] = [];
+  for (const child of node.content) {
+    if (!isRecord(child)) continue;
+    if (isTeacherNote(child)) {
+      if (typeof child.type === 'string' && CELLS.has(child.type)) content.push({ ...child, content: [{ type: 'paragraph' }] });
+      continue;
+    }
+    const kept = withoutTeacherNotes(child, depth + 1);
+    if (!kept) return null;
+    content.push(kept);
+  }
+  // Même règle que prune : un conteneur vidé garde un paragraphe
+  if (content.length === 0 && node.content.length > 0 && node.type !== 'paragraph' && node.type !== 'heading') content.push({ type: 'paragraph' });
+  return { ...node, content };
+}
+
 /**
  * Ce qui sort d'un cours pour le téléphone : le texte et sa mise en page, sans encarts, zones
  * d'écriture ni pointillés (lien de partage : zones et pointillés gardés, pour imprimer la fiche).
- * Les écrans, les liens vers un site, le calque d'annotations et le numéro
- * d'enregistrement restent sur le serveur. Null : pas un cours rédigé, ou trop profond pour être
- * relu en entier.
+ * Jamais les notes du professeur, par aucune des deux sortes de lien. Les écrans, les liens vers
+ * un site, le calque d'annotations et le numéro d'enregistrement restent sur le serveur. Null :
+ * pas un cours rédigé, ou trop profond pour être relu en entier.
  */
 export function mobileDoc(doc: unknown, kind: LinkKind = 'qr'): { version: number; content: Record<string, unknown>; settings?: Record<string, unknown> } | null {
   if (!isRecord(doc) || typeof doc.version !== 'number' || !isRecord(doc.content)) return null;
-  const content = prune(doc.content, 0, kind === 'share' ? DROPPED_SHARE : DROPPED);
+  const pruned = prune(doc.content, 0, kind === 'share' ? DROPPED_SHARE : DROPPED);
+  const content = pruned && withoutTeacherNotes(pruned);
   if (!content) return null;
   return isRecord(doc.settings)
     ? { version: doc.version, content, settings: doc.settings }

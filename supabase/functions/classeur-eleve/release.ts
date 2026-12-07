@@ -1,6 +1,7 @@
 /**
  * Classeur ouvert aux classes : ce que le serveur a le droit de rendre. Fonctions pures, sans
- * dépendance (lues aussi par les tests du navigateur : gestion-classe-web/src/lib/__tests__).
+ * autre dépendance que les règles de la version téléphone (lues aussi par les tests du navigateur :
+ * gestion-classe-web/src/lib/__tests__).
  *
  * Le serveur n'ouvre rien d'après un titre. Il part des lignes `class_binder_items` de la classe,
  * écrites par le navigateur du professeur au moment où il a ouvert une activité (`released` : la
@@ -12,8 +13,9 @@
  *  - seuls passent les rôles d'une liste fermée ; une évaluation ne sort que par sa propre ligne
  *    (jamais glissée dans une activité), et ses cours doivent toujours s'appeler « Évaluation … » ;
  *  - d'un cours, seuls le texte et sa mise en page sortent : jamais ses écrans (les corrections
- *    projetées en classe), ses liens, ni les annotations du professeur.
+ *    projetées en classe), ses liens, ni les annotations ou les notes du professeur.
  */
+import { withoutTeacherNotes } from "../version-mobile/rules.ts";
 
 /** Ce qui peut s'ouvrir à une classe, et les pages que chaque élément peut porter. */
 export const PAGE_ROLES: Record<string, string[]> = {
@@ -223,19 +225,21 @@ function walk(node: unknown, visit: (n: Record<string, unknown>) => void, depth 
 }
 
 /**
- * Ce qui sort d'un cours : le texte et sa mise en page. Les écrans, les liens, le calque d'annotations
- * et le numéro d'enregistrement restent sur le serveur. Null : pas un cours rédigé, ou un cours qui
- * porte un encart (ses pages de tableau ne sont pas servies : on préfère ne rien montrer), ou trop
- * profond pour être relu en entier.
+ * Ce qui sort d'un cours : le texte et sa mise en page, sans les notes du professeur. Les écrans,
+ * les liens, le calque d'annotations et le numéro d'enregistrement restent sur le serveur. Null :
+ * pas un cours rédigé, ou un cours qui porte un encart (ses pages de tableau ne sont pas servies :
+ * on préfère ne rien montrer), ou trop profond pour être relu en entier.
  */
 export function publicDoc(doc: unknown): { version: number; content: Record<string, unknown>; settings?: Record<string, unknown> } | null {
   if (!isRecord(doc) || typeof doc.version !== 'number' || !isRecord(doc.content)) return null;
   let encart = false;
   const whole = walk(doc.content, (n) => { if (n.type === 'encart') encart = true; });
   if (encart || !whole) return null;
+  const content = withoutTeacherNotes(doc.content);
+  if (!content) return null;
   return isRecord(doc.settings)
-    ? { version: doc.version, content: doc.content, settings: doc.settings }
-    : { version: doc.version, content: doc.content };
+    ? { version: doc.version, content, settings: doc.settings }
+    : { version: doc.version, content };
 }
 
 /** Chemins de stockage des images d'un document (nœuds `image`, attribut `path`). */
