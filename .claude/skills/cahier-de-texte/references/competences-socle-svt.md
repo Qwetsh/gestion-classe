@@ -49,8 +49,11 @@ D'après le programme de cycle 4, les compétences travaillées en SVT sont :
 
 ## Formulations réutilisables par type d'activité
 
-Aide à la rédaction : associe l'activité décrite à une formulation concrète plutôt
-qu'à l'intitulé générique de la compétence.
+Aide pour choisir la compétence. Dans l'entrée, on écrit l'intitulé de la compétence
+du programme suivi de ses domaines (« Pratiquer des démarches scientifiques (D1, D2,
+D4) »), comme sur les fiches de Thomas, et non une formulation reformulée (décision
+de Thomas, 22/11/2026). Les formulations ci-dessous servent à repérer la compétence
+mobilisée par l'activité.
 
 - Étude de documents → « Lire et exploiter des documents pour en extraire des
   informations » (D1.3).

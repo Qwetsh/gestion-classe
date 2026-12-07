@@ -2,7 +2,8 @@
 name: cahier-de-texte
 description: >-
   Rédige des entrées de cahier de texte pour un professeur de SVT au collège
-  (Pronote / ENT), prêtes à copier-coller. Déclenche cette skill dès que Thomas
+  (Pronote / ENT) : texte enregistré dans Gestion Classe, puis saisi dans Pronote
+  mis en forme. Déclenche cette skill dès que Thomas
   demande de "faire le cahier de texte", "l'entrée du cahier de texte", "le
   cahier de texte de telle activité", "le cahier de texte de la correction de
   telle activité", "le cahier de texte de la séance / du TP / de l'évaluation",
@@ -20,9 +21,14 @@ support consulté par les élèves et les familles : il doit refléter fidèleme
 qui s'est réellement passé en classe, dans un format stable que Thomas n'a plus
 besoin de réexpliquer à chaque fois.
 
+Cette skill se modifie dans le dépôt gestion-classe (`.claude/skills/cahier-de-texte/`), par une
+PR ; jamais dans la copie installée (`~/.claude/skills`). Où l'entrée est enregistrée (Gestion
+Classe) et comment elle est saisie dans Pronote : skill `cours-gestion-classe`, § 3 « Le cahier de
+texte ».
+
 L'objectif est la rapidité : Thomas donne le minimum d'informations (souvent juste
 le nom de l'activité, le type de séance et la classe), et tu produis une entrée
-complète et détaillée, prête à coller dans Pronote.
+complète et détaillée, prête pour Gestion Classe et Pronote.
 
 ## Règle de fiabilité (prioritaire)
 
@@ -57,10 +63,20 @@ Si Thomas a déjà donné l'essentiel, n'attends pas : produis l'entrée.
 
 ## Format de sortie
 
-Sors du **texte brut, directement collable dans Pronote**. Pas de fichier sauf
-demande explicite. Pas de tableaux ni de mise en forme exotique : Pronote gère mal
-le markdown, donc reste sur du texte simple avec des intitulés en majuscules et
-des tirets pour les listes.
+L'entrée existe sous deux formes, au même contenu :
+
+- **Le texte brut** : c'est la source, celle qu'on montre à Thomas et qu'on enregistre dans
+  Gestion Classe. Pas de markdown, pas de tableau : intitulés en majuscules, tirets pour les
+  listes, comme ci-dessous.
+- **La version mise en forme pour Pronote** (décision de Thomas, 07/12/2026) : quand l'entrée est
+  saisie dans Pronote, elle passe par l'éditeur riche de Pronote (bouton « Aa »), selon la charte
+  de `cours-gestion-classe` § 3 « Saisie dans Pronote » : rubriques en gras souligné bleu foncé
+  `#1F4E79`, notions clés en gras, déroulé en puces, bilan en gras rouge `#C00000`, travail à
+  faire et date d'évaluation en gras orange `#C55A11`, compétences en gris `#595959`, liens avec
+  libellé sous « Documents en ligne » (celui de la correction seulement après la séance). Le titre
+  de l'entrée reste en texte simple, et un titre déjà mis par Thomas est gardé. Le travail à faire
+  est aussi saisi comme « travail à effectuer » dans Pronote. Le gabarit et la façon de saisir
+  sont là-bas, et c'est là-bas que la charte fait foi.
 
 Structure chaque entrée ainsi (adapte les intitulés au type de séance) :
 
@@ -73,7 +89,7 @@ posé, activité menée et démarche suivie, supports utilisés, puis bilan ou t
 écrite construite. Plusieurs phrases, organisées de façon chronologique.]
 
 COMPÉTENCES TRAVAILLÉES
-- [Compétence formulée] (domaine [Dx.x] du socle)
+- [Intitulé de la compétence du programme] ([domaines du socle])
 - [...]
 ```
 
@@ -86,7 +102,9 @@ Notes sur le format :
 - **Place dans la séquence** systématiquement en tête : thème, chapitre, n° de
   séance. Si le n° de séance est inconnu, laisse `[séance n°]`.
 - **Compétences** : 2 à 4 maximum, réellement mobilisées par l'activité décrite —
-  pas un catalogue. Chacune rattachée à son domaine du socle.
+  pas un catalogue. Chacune est l'intitulé du programme suivi de ses domaines, comme
+  sur les fiches de Thomas (« Pratiquer des démarches scientifiques (D1, D2, D4) »),
+  et non une compétence reformulée (décision de Thomas, 22/11/2026).
 - Si Thomas a indiqué un **travail à faire / devoirs**, ajoute une rubrique
   `TRAVAIL À FAIRE` à la fin avec l'échéance. Sinon ne l'invente pas.
 
@@ -137,9 +155,8 @@ comme un ensemble d'organes assurant le cheminement et la transformation des
 aliments.
 
 COMPÉTENCES TRAVAILLÉES
-- Lire et exploiter des documents pour en extraire des informations (domaine D1.3 du socle)
-- Représenter une organisation du vivant par un schéma légendé (domaine D4 du socle)
-- Adopter un langage scientifique rigoureux (domaine D1.1 du socle)
+- Pratiquer des langages (D1)
+- Concevoir, créer, réaliser (D4, D5)
 ```
 
 Cet exemple illustre le niveau de détail attendu et le fait que tu peux structurer
