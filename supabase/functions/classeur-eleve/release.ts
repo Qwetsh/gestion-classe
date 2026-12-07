@@ -225,7 +225,8 @@ function walk(node: unknown, visit: (n: Record<string, unknown>) => void, depth 
 }
 
 /**
- * Ce qui sort d'un cours : le texte et sa mise en page, sans les notes du professeur. Les écrans,
+ * Ce qui sort d'un cours : le texte et sa mise en page, sans les notes du professeur ni ses
+ * conseils de notation (version-mobile/rules.ts, withoutTeacherNotes). Les écrans,
  * les liens, le calque d'annotations et le numéro d'enregistrement restent sur le serveur. Null :
  * pas un cours rédigé, ou un cours qui porte un encart (ses pages de tableau ne sont pas servies :
  * on préfère ne rien montrer), ou trop profond pour être relu en entier.

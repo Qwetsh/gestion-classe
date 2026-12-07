@@ -283,6 +283,13 @@ describe('publicDoc — d’un cours, seulement le texte et sa mise en page', ()
     expect(JSON.stringify(doc)).not.toMatch(/Note professeur|SECRET-PROF/);
   });
 
+  it('un conseil de notation sous la réponse ne sort pas ; sous la question, il reste', () => {
+    const p = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+    const doc = publicDoc({ version: 1, content: { type: 'doc', content: [p('1. Explique.'), p('La réponse.'), p('Attendu : CONSEIL'), p('2. Cite.'), p('Attendu : REPONSE-2')] } });
+    expect(JSON.stringify(doc)).not.toContain('CONSEIL');
+    expect(JSON.stringify(doc)).toContain('REPONSE-2');
+  });
+
   it('les images ne sont signées que sous le dossier du professeur', () => {
     const deep = { type: 'doc', content: [{ type: 'table', content: [{ type: 'image', attrs: { path: 'prof/import/a.jpg' } }, { type: 'image', attrs: { path: 'autre/import/b.jpg' } }, { type: 'image', attrs: { src: 'https://exemple.fr/c.png' } }] }] };
     expect(imagePaths(deep)).toEqual(['prof/import/a.jpg', 'autre/import/b.jpg']);

@@ -341,3 +341,67 @@ describe('note du professeur : ne sort par aucun lien', () => {
     expect(out.content).toEqual([{ type: 'callout', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'À retenir' }] }] }]);
   });
 });
+
+describe('conseils de notation (« Attendu : ») : retirés sous une réponse, gardés sous la question', () => {
+  const red = (text: string): JSONContent => ({ type: 'text', text, marks: [{ type: 'bold' }, { type: 'textStyle', attrs: { color: '#C00000' } }] });
+  const p = (text: string, hint = false): JSONContent => ({ type: 'paragraph', content: [hint ? red(text) : { type: 'text', text }] });
+  const list = (...items: string[]): JSONContent => ({ type: 'bulletList', content: items.map((t) => ({ type: 'listItem', content: [p(t)] })) });
+  const served = (...content: JSONContent[]) => {
+    const share = mobileDoc({ version: 3, content: { type: 'doc', content } }, 'share')!.content;
+    expect(mobileDoc({ version: 3, content: { type: 'doc', content } }, 'qr')!.content).toEqual(share);
+    return JSON.stringify(share);
+  };
+
+  it('correction de l’activité 2 (07/12/2026) : les conseils sous la réponse et sous l’exemple sortent du document', () => {
+    const out = served(
+      p('1. Document 1 — Explique ce que font les gaz à effet de serre.'),
+      p('Les gaz à effet de serre retiennent une partie de la chaleur. RÉPONSE-1'),
+      p('Attendu : « retiennent la chaleur » et « plus de gaz, donc plus chaud ». CONSEIL-1', true),
+      p('5. À finir à la maison — Réponds au voisin en 4 ou 5 phrases.'),
+      p('Aide : sers-toi de tes réponses 1 à 4.'),
+      p('Exemple : « Le climat a déjà changé dans le passé… » RÉPONSE-5'),
+      p('Attendus : l’effet de serre expliqué · un chiffre du CO₂. À valoriser : l’élève qui reconnaît… CONSEIL-5', true),
+      p('Mots à connaître : effet de serre.'),
+    );
+    expect(out).not.toMatch(/CONSEIL|Attendu|valoriser/);
+    for (const kept of ['RÉPONSE-1', 'RÉPONSE-5', '5. À finir', 'Aide :', 'Mots à connaître']) expect(out).toContain(kept);
+  });
+
+  it('un « Attendu » juste sous la question ou la consigne est la réponse : il reste', () => {
+    for (const question of [
+      '2. [D] Le séisme de Colombie a libéré beaucoup plus d’énergie : pourquoi moins de dégâts ?',
+      '3) Indique ton témoin.',
+      'b) Décris l’évolution.',
+      'Question 1 — Dessin d’observation',
+      'Consigne : observe ton fossile, puis dessine-le.',
+      '→ Réponds sur la feuille séparée.',
+    ]) {
+      const out = served(p(question), p('Attendu : la magnitude mesure l’énergie libérée. RÉPONSE', true));
+      expect(out, question).toContain('RÉPONSE');
+    }
+  });
+
+  it('plusieurs « Attendu » de suite suivent le sort du premier', () => {
+    expect(served(p('1. [D] Liste le matériel.'), p('Attendu : lait UHT. R1', true), p('Attendu : ferment lactique. R2', true))).toMatch(/R1.*R2/);
+    expect(served(p('Une réponse rédigée.'), p('Attendu : C1', true), p('Attendu : C2', true))).not.toMatch(/C1|C2/);
+  });
+
+  it('dans le doute (premier bloc, titre, tableau avant lui), il reste', () => {
+    expect(served(p('Attendu : PREMIER', true))).toContain('PREMIER');
+    expect(served({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Question 4' }] }, p('Attendu : APRES-TITRE', true))).toContain('APRES-TITRE');
+    expect(served({ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [p('Doc')] }] }] }, p('Attendu : APRES-TABLEAU', true))).toContain('APRES-TABLEAU');
+  });
+
+  it('« Attendus du dessin : » seul sur sa ligne emporte sa liste ; sous la consigne, les deux restent', () => {
+    const afterAnswer = served(p('Exemple de réponse : « … »'), p('Attendus du dessin :', true), list('titre CRIT', 'grossissement CRIT'), p('Suite'));
+    expect(afterAnswer).not.toMatch(/Attendus|CRIT/);
+    expect(afterAnswer).toContain('Suite');
+    const afterQuestion = served(p('→ Réponds sur la feuille séparée.'), p('Attendus (évaluation selon les critères de réussite) :', true), list('titre CRIT'));
+    expect(afterQuestion).toMatch(/Attendus.*CRIT/);
+  });
+
+  it('un texte qui commence par un mot voisin n’est pas un conseil', () => {
+    for (const text of ['Attendue depuis des semaines, la pluie arrive : on mesure.', 'Attendons le résultat : on observe.', 'On attendait : rien.'])
+      expect(served(p('Une réponse.'), p(text)), text).toContain(text.slice(0, 12));
+  });
+});

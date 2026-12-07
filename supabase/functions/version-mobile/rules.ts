@@ -8,7 +8,8 @@
  *    « … (correction) » n'est plus servi, même si son jeton existe.
  *  - D'un cours, seuls le texte et sa mise en page sortent : jamais ses écrans (les corrections
  *    projetées en classe), ses liens vers un site ou une app, ni les annotations du professeur,
- *    ni ses notes (« Note professeur : … », isTeacherNote), par aucune des deux sortes de lien.
+ *    ni ses notes (« Note professeur : … », isTeacherNote), ni ses conseils de notation
+ *    (« Attendu : … » sous une réponse), par aucune des deux sortes de lien.
  *    Les encarts (pages de tableau blanc), les zones d'écriture et les pointillés de réponse
  *    restent sur le serveur : ils ne servent à rien sur un téléphone.
  */
@@ -144,20 +145,59 @@ export function isTeacherNote(node: unknown): boolean {
 
 const CELLS = new Set(['tableCell', 'tableHeader']);
 
+/** « Attendu : », « Attendus : », « Attendus du dessin : », « Attendus (critères de réussite) : »… */
+const EXPECTED = /^[^\p{L}\p{N}]*attendus?(?![\p{L}])[^:\n]{0,60}:/iu;
+/** Un « Attendu » qui n'est que son étiquette (« Attendus du dessin : ») : la liste qui suit en est la suite. */
+const EXPECTED_LABEL_ONLY = /^[^\p{L}\p{N}]*attendus?(?![\p{L}])[^:\n]{0,60}:[\s ]*$/iu;
+/** Début d'une question ou d'une consigne : « 2. », « 3) », « b) », « Question 1 », « Consigne : », « → Réponds… ». */
+const QUESTION = /^\s*(?:→|->|\d+\s*[.)°]|[a-h]\s*\)|(?:question|consigne|exercice)s?(?![\p{L}]))/iu;
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
+
+const isExpected = (node: Record<string, unknown>) => EXPECTED.test(leadingText(node));
+
 /**
- * Copie d'un document sans ses notes du professeur ; null si le document est trop profond pour
- * être relu en entier. Le bloc retiré est le plus grand qui commence par l'étiquette : le tableau
- * entier quand la note est dans sa première case, la ligne quand c'est une ligne suivante. Une
- * case est vidée sans être retirée (le tableau garderait des lignes inégales).
+ * Le bloc `i` est-il un conseil de notation (« Attendu : … » placé sous la réponse rédigée ou sous
+ * l'exemple) ? Dans les corrections, « Attendu : » sert de deux façons (Thomas, 07/12/2026) :
+ *  - sous la réponse ou l'« Exemple : », c'est un conseil pour le professeur (ce qu'il faut
+ *    trouver, les points, ce qu'il faut valoriser) : il ne sort pas ;
+ *  - juste sous la question ou la consigne, c'est la seule réponse : il sort.
+ * Un « Attendu » est donc retiré seulement quand le bloc qui le précède (en sautant les autres
+ * « Attendu ») est un paragraphe qui n'est ni une question ni une consigne. Dans le doute (premier
+ * bloc, titre, tableau, encadré avant lui), il reste : mieux vaut un conseil de trop qu'une réponse
+ * en moins.
+ */
+function isGradingHint(siblings: Record<string, unknown>[], i: number): boolean {
+  const node = siblings[i];
+  if (typeof node.type === 'string' && CELLS.has(node.type)) return false;
+  if (!isExpected(node)) return false;
+  let j = i - 1;
+  while (j >= 0 && isExpected(siblings[j])) j--;
+  if (j < 0) return false;
+  const before = siblings[j];
+  return before.type === 'paragraph' && !QUESTION.test(leadingText(before));
+}
+
+/**
+ * Copie d'un document sans ses notes du professeur ni ses conseils de notation ; null si le
+ * document est trop profond pour être relu en entier. Le bloc retiré est le plus grand qui
+ * commence par l'étiquette : le tableau entier quand la note est dans sa première case, la ligne
+ * quand c'est une ligne suivante. Une case est vidée sans être retirée (le tableau garderait des
+ * lignes inégales). Un conseil réduit à son étiquette emporte la liste qui le suit.
  */
 export function withoutTeacherNotes(node: Record<string, unknown>, depth = 0): Record<string, unknown> | null {
   if (depth > MAX_DEPTH) return null;
   if (!Array.isArray(node.content)) return { ...node };
   const content: unknown[] = [];
-  for (const child of node.content) {
-    if (!isRecord(child)) continue;
+  const siblings = node.content.filter(isRecord);
+  for (let i = 0; i < siblings.length; i++) {
+    const child = siblings[i];
     if (isTeacherNote(child)) {
       if (typeof child.type === 'string' && CELLS.has(child.type)) content.push({ ...child, content: [{ type: 'paragraph' }] });
+      continue;
+    }
+    if (isGradingHint(siblings, i)) {
+      const next = siblings[i + 1];
+      if (next && typeof next.type === 'string' && LISTS.has(next.type) && EXPECTED_LABEL_ONLY.test(leadingText(child))) i++;
       continue;
     }
     const kept = withoutTeacherNotes(child, depth + 1);
@@ -172,7 +212,8 @@ export function withoutTeacherNotes(node: Record<string, unknown>, depth = 0): R
 /**
  * Ce qui sort d'un cours pour le téléphone : le texte et sa mise en page, sans encarts, zones
  * d'écriture ni pointillés (lien de partage : zones et pointillés gardés, pour imprimer la fiche).
- * Jamais les notes du professeur, par aucune des deux sortes de lien. Les écrans, les liens vers
+ * Jamais les notes du professeur ni ses conseils de notation (« Attendu : » placé sous une
+ * réponse), par aucune des deux sortes de lien. Les écrans, les liens vers
  * un site, le calque d'annotations et le numéro d'enregistrement restent sur le serveur. Null :
  * pas un cours rédigé, ou trop profond pour être relu en entier.
  */
