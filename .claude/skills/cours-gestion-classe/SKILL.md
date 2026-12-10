@@ -356,15 +356,17 @@ dont le barème sert à noter les groupes **pendant** la manipulation, sur le t�
 
 ### Le cahier de texte (décision de Thomas, 22/11/2026)
 
-**Chaque séance préparée a son entrée de cahier de texte**, que Thomas recopie lui-même dans
-Pronote :
+**Chaque séance préparée a son entrée de cahier de texte**, écrite dans Gestion Classe puis
+reportée dans Pronote (par Thomas, ou par Claude quand il le demande, mise en forme : voir
+« Saisie dans Pronote » plus bas) :
 
 - **Quand** : dès qu'un document est posé sur un cours daté de l'emploi du temps
   (`prepare-semaine`, `tableau-seance`) : une entrée par séance et par classe, à la date et à
   l'heure du cours. Une activité sur deux séances = deux entrées.
-- **Format** : celui de la skill `cahier-de-texte` (texte brut collable dans Pronote, thème et
-  séance en tête, « TRAVAIL EFFECTUÉ EN CLASSE », « COMPÉTENCES TRAVAILLÉES » ; rien d'inventé :
-  on part de la fiche, de la correction et des écrans).
+- **Format dans l'app** : celui de la skill `cahier-de-texte` (texte brut, thème et séance en
+  tête, « TRAVAIL EFFECTUÉ EN CLASSE », « COMPÉTENCES TRAVAILLÉES » ; rien d'inventé : on part de
+  la fiche, de la correction et des écrans). Ce texte brut reste la source ; dans Pronote, la
+  même entrée est mise en forme (plus bas).
 - **Compétences travaillées** : l'intitulé du programme suivi de ses domaines, comme sur les
   fiches (« Pratiquer des démarches scientifiques (D1, D2, D4) »), et non une compétence
   reformulée.
@@ -392,6 +394,69 @@ Pronote :
   `C:\Users\Utilisateur\OneDrive\Documents\Ecole\2026-2027\_Cahier de texte\`, même nommage) :
   les reverser avec `gc_envoi.py cahier "<ce dossier>" --reprise` (provenance « reprise ») ; les
   fichiers restent dans OneDrive. Absent le 22/11/2026 : rien n'était encore à reprendre.
+
+#### Saisie dans Pronote : mise en forme (décision de Thomas, 07/12/2026)
+
+Une entrée saisie dans Pronote n'est pas du texte brut collé : elle est mise en forme avec
+l'éditeur riche de Pronote (bouton « Aa », fenêtre « Mise en forme du texte »). Le contenu est
+celui de l'entrée enregistrée dans l'app (même déroulé, même bilan, mêmes compétences), rien de
+plus. La charte :
+
+| Élément | Mise en forme |
+|---|---|
+| Titres de rubrique : « Travail effectué en classe », « Pour le prochain cours », « Compétences travaillées », « Documents en ligne » | gras souligné, bleu foncé `#1F4E79` |
+| Notions clés | gras |
+| Déroulé, parties de la séance | listes à puces |
+| Bilan (titre et texte) | gras, rouge `#C00000` |
+| Travail à faire, date d'évaluation | gras, orange `#C55A11` |
+| Compétences | gris `#595959` |
+| Liens | cliquables, avec un libellé (« Fiche de l'activité », « Documents »…), sous « Documents en ligne » |
+
+- **Le titre de l'entrée** (champ titre de Pronote) reste en texte simple. Un titre que Thomas a
+  déjà mis est gardé tel quel.
+- **Rubriques sans contenu** : on ne les écrit pas (pas de « Pour le prochain cours » vide).
+- **Lien de la correction** : ajouté seulement après la séance de correction, jamais avant.
+- **Le travail à faire** est aussi saisi comme « travail à effectuer » dans Pronote, pour le cours
+  suivant de la classe : l'écrire dans le texte ne suffit pas.
+
+Gabarit (les valeurs entre chevrons sont à remplacer ; un lien est un lien de lecture seule de
+Gestion Classe, jamais inventé) :
+
+```html
+<p><span style="color:#1F4E79"><strong><u>Travail effectué en classe</u></strong></span></p>
+<ul>
+  <li>&lt;Situation de départ, avec la <strong>notion clé</strong>&gt;</li>
+  <li>&lt;Activité menée, partie par partie&gt;</li>
+</ul>
+<p><span style="color:#C00000"><strong>Bilan</strong></span></p>
+<p><span style="color:#C00000"><strong>&lt;Texte du bilan&gt;</strong></span></p>
+<p><span style="color:#1F4E79"><strong><u>Pour le prochain cours</u></strong></span></p>
+<p><span style="color:#C55A11"><strong>&lt;Travail à faire ; date de l'évaluation&gt;</strong></span></p>
+<p><span style="color:#1F4E79"><strong><u>Compétences travaillées</u></strong></span></p>
+<ul>
+  <li><span style="color:#595959">&lt;Pratiquer des démarches scientifiques (D1, D2, D4)&gt;</span></li>
+</ul>
+<p><span style="color:#1F4E79"><strong><u>Documents en ligne</u></strong></span></p>
+<ul>
+  <li><a href="&lt;lien&gt;" target="_blank">Fiche de l'activité</a></li>
+  <li><a href="&lt;lien&gt;" target="_blank">Documents</a></li>
+</ul>
+```
+
+Saisie par le navigateur intégré (session Pronote ouverte par Thomas) :
+
+1. Ouvrir le cours dans le cahier de textes, puis le bouton « Aa » de la zone de contenu.
+2. Passer le HTML à l'éditeur TinyMCE de la fenêtre : celui qui est visible et dont l'id contient
+   `idEditeurHTML`.
+   ```js
+   const ed = tinymce.get().find(e => e.id.includes('idEditeurHTML')
+     && e.getContainer() && e.getContainer().offsetParent !== null);
+   ed.setContent(html);
+   ed.fire('change');
+   ```
+3. « Valider » dans la fenêtre, puis la disquette pour enregistrer.
+4. Vérifier en relisant le contenu par JavaScript (le HTML enregistré : couleurs, gras, liens
+   présents), pas sur une capture d'écran.
 
 ## 4. Vérifier
 
