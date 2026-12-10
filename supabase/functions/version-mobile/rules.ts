@@ -7,7 +7,9 @@
  *    accessibles par un lien. Le titre est relu à chaque appel : un cours renommé après coup
  *    « … (correction) » n'est plus servi, même si son jeton existe.
  *  - D'un cours, seuls le texte et sa mise en page sortent : jamais ses écrans (les corrections
- *    projetées en classe), ses liens vers un site ou une app, ni les annotations du professeur.
+ *    projetées en classe), ses liens vers un site ou une app, ni les annotations du professeur,
+ *    ni ses notes (« Note professeur : … », isTeacherNote), ni ses conseils de notation
+ *    (« Attendu : … » sous une réponse), par aucune des deux sortes de lien.
  *    Les encarts (pages de tableau blanc), les zones d'écriture et les pointillés de réponse
  *    restent sur le serveur : ils ne servent à rien sur un téléphone.
  */
@@ -106,16 +108,119 @@ function prune(node: Record<string, unknown>, depth: number, dropped: Set<string
   return { ...node, content };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Note du professeur
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Étiquette d'une note du professeur, au début d'un bloc : « Note professeur : », « Note du
+ * professeur : », « Note pour l'enseignant : »… (un pictogramme ou une puce devant est permis).
+ * Les deux-points sont exigés : un texte d'élève qui parle de la note du professeur ne commence
+ * pas ainsi.
+ */
+const TEACHER_NOTE = /^[^\p{L}\p{N}]*notes?\s+(?:(?:du|des|aux|de\s+la|pour\s+(?:le|la|les))\s+|(?:de|pour|à)\s+l['’]\s*)?(?:prof(?:esseure?s?|s)?|enseignante?s?)\s*:/iu;
+
+/** Le début du texte d'un nœud (les 80 premiers caractères suffisent à lire l'étiquette). */
+function leadingText(node: Record<string, unknown>, depth = 0, acc = ''): string {
+  if (acc.length >= 80 || depth > MAX_DEPTH) return acc;
+  if (typeof node.text === 'string') return acc + node.text;
+  if (!Array.isArray(node.content)) return acc;
+  for (const child of node.content) {
+    if (!isRecord(child)) continue;
+    acc = leadingText(child, depth + 1, acc);
+    if (acc.length >= 80) break;
+  }
+  return acc;
+}
+
+/**
+ * Ce bloc est-il une note du professeur ? Rien ne la distingue dans le document (pas de nœud à
+ * part) : c'est un encadré ou un tableau d'une case, sur fond rose, dont le texte commence par
+ * « Note professeur : » (ainsi écrite dans les corrections depuis novembre 2026). Elle s'imprime
+ * avec la fiche, mais ne doit jamais sortir vers un élève.
+ */
+export function isTeacherNote(node: unknown): boolean {
+  return isRecord(node) && TEACHER_NOTE.test(leadingText(node));
+}
+
+const CELLS = new Set(['tableCell', 'tableHeader']);
+
+/** « Attendu : », « Attendus : », « Attendus du dessin : », « Attendus (critères de réussite) : »… */
+const EXPECTED = /^[^\p{L}\p{N}]*attendus?(?![\p{L}])[^:\n]{0,60}:/iu;
+/** Un « Attendu » qui n'est que son étiquette (« Attendus du dessin : ») : la liste qui suit en est la suite. */
+const EXPECTED_LABEL_ONLY = /^[^\p{L}\p{N}]*attendus?(?![\p{L}])[^:\n]{0,60}:[\s ]*$/iu;
+/** Début d'une question ou d'une consigne : « 2. », « 3) », « b) », « Question 1 », « Consigne : », « → Réponds… ». */
+const QUESTION = /^\s*(?:→|->|\d+\s*[.)°]|[a-h]\s*\)|(?:question|consigne|exercice)s?(?![\p{L}]))/iu;
+const LISTS = new Set(['bulletList', 'orderedList', 'taskList']);
+
+const isExpected = (node: Record<string, unknown>) => EXPECTED.test(leadingText(node));
+
+/**
+ * Le bloc `i` est-il un conseil de notation (« Attendu : … » placé sous la réponse rédigée ou sous
+ * l'exemple) ? Dans les corrections, « Attendu : » sert de deux façons (Thomas, 07/12/2026) :
+ *  - sous la réponse ou l'« Exemple : », c'est un conseil pour le professeur (ce qu'il faut
+ *    trouver, les points, ce qu'il faut valoriser) : il ne sort pas ;
+ *  - juste sous la question ou la consigne, c'est la seule réponse : il sort.
+ * Un « Attendu » est donc retiré seulement quand le bloc qui le précède (en sautant les autres
+ * « Attendu ») est un paragraphe qui n'est ni une question ni une consigne. Dans le doute (premier
+ * bloc, titre, tableau, encadré avant lui), il reste : mieux vaut un conseil de trop qu'une réponse
+ * en moins.
+ */
+function isGradingHint(siblings: Record<string, unknown>[], i: number): boolean {
+  const node = siblings[i];
+  if (typeof node.type === 'string' && CELLS.has(node.type)) return false;
+  if (!isExpected(node)) return false;
+  let j = i - 1;
+  while (j >= 0 && isExpected(siblings[j])) j--;
+  if (j < 0) return false;
+  const before = siblings[j];
+  return before.type === 'paragraph' && !QUESTION.test(leadingText(before));
+}
+
+/**
+ * Copie d'un document sans ses notes du professeur ni ses conseils de notation ; null si le
+ * document est trop profond pour être relu en entier. Le bloc retiré est le plus grand qui
+ * commence par l'étiquette : le tableau entier quand la note est dans sa première case, la ligne
+ * quand c'est une ligne suivante. Une case est vidée sans être retirée (le tableau garderait des
+ * lignes inégales). Un conseil réduit à son étiquette emporte la liste qui le suit.
+ */
+export function withoutTeacherNotes(node: Record<string, unknown>, depth = 0): Record<string, unknown> | null {
+  if (depth > MAX_DEPTH) return null;
+  if (!Array.isArray(node.content)) return { ...node };
+  const content: unknown[] = [];
+  const siblings = node.content.filter(isRecord);
+  for (let i = 0; i < siblings.length; i++) {
+    const child = siblings[i];
+    if (isTeacherNote(child)) {
+      if (typeof child.type === 'string' && CELLS.has(child.type)) content.push({ ...child, content: [{ type: 'paragraph' }] });
+      continue;
+    }
+    if (isGradingHint(siblings, i)) {
+      const next = siblings[i + 1];
+      if (next && typeof next.type === 'string' && LISTS.has(next.type) && EXPECTED_LABEL_ONLY.test(leadingText(child))) i++;
+      continue;
+    }
+    const kept = withoutTeacherNotes(child, depth + 1);
+    if (!kept) return null;
+    content.push(kept);
+  }
+  // Même règle que prune : un conteneur vidé garde un paragraphe
+  if (content.length === 0 && node.content.length > 0 && node.type !== 'paragraph' && node.type !== 'heading') content.push({ type: 'paragraph' });
+  return { ...node, content };
+}
+
 /**
  * Ce qui sort d'un cours pour le téléphone : le texte et sa mise en page, sans encarts, zones
  * d'écriture ni pointillés (lien de partage : zones et pointillés gardés, pour imprimer la fiche).
- * Les écrans, les liens vers un site, le calque d'annotations et le numéro
- * d'enregistrement restent sur le serveur. Null : pas un cours rédigé, ou trop profond pour être
- * relu en entier.
+ * Jamais les notes du professeur ni ses conseils de notation (« Attendu : » placé sous une
+ * réponse), par aucune des deux sortes de lien. Les écrans, les liens vers
+ * un site, le calque d'annotations et le numéro d'enregistrement restent sur le serveur. Null :
+ * pas un cours rédigé, ou trop profond pour être relu en entier.
  */
 export function mobileDoc(doc: unknown, kind: LinkKind = 'qr'): { version: number; content: Record<string, unknown>; settings?: Record<string, unknown> } | null {
   if (!isRecord(doc) || typeof doc.version !== 'number' || !isRecord(doc.content)) return null;
-  const content = prune(doc.content, 0, kind === 'share' ? DROPPED_SHARE : DROPPED);
+  const pruned = prune(doc.content, 0, kind === 'share' ? DROPPED_SHARE : DROPPED);
+  const content = pruned && withoutTeacherNotes(pruned);
   if (!content) return null;
   return isRecord(doc.settings)
     ? { version: doc.version, content, settings: doc.settings }

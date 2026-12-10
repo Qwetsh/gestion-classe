@@ -9,7 +9,7 @@ import type { JSONContent } from '@tiptap/core';
 import { MM } from '../course/coursePage';
 import { splitVariant } from '../courseLibrary';
 import { MOBILE_TOKEN, PHONE_FULL_IMAGE, QR_INSET, linkEligible, linkTarget, mobileEligible, mobileTarget, mobileUrl, newMobileToken, phoneContent, qrBox, qrModules, shareEligible } from '../mobileVersion';
-import { mobileDoc } from '../../../../supabase/functions/version-mobile/rules';
+import { isTeacherNote, mobileDoc } from '../../../../supabase/functions/version-mobile/rules';
 
 const ORIGIN = 'https://qwetsh.github.io';
 const BASE = '/gestion-classe/';
@@ -280,5 +280,128 @@ describe('lien de partage en lecture seule (cahier de texte)', () => {
     expect(text).not.toMatch(/writingZone|"dots"/);
     expect(out.content).toHaveLength(2);
     expect(out.content?.[1]).toEqual({ type: 'callout', content: [{ type: 'paragraph' }] });
+  });
+});
+
+describe('note du professeur : ne sort par aucun lien', () => {
+  const run = (text: string, bold = false): JSONContent => ({ type: 'text', text, ...(bold ? { marks: [{ type: 'bold' }] } : {}) });
+  const para = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', content });
+  const cell = (...content: JSONContent[]): JSONContent => ({ type: 'tableCell', attrs: { colspan: 1, rowspan: 1, backgroundColor: '#FFF2F2' }, content });
+  // La forme des corrections de 5e (07/12/2026) : un tableau d'une case, fond rose, « Note professeur : » en gras
+  const note = (label = 'Note professeur : '): JSONContent => ({
+    type: 'table',
+    attrs: { tableStyle: 'grid' },
+    content: [{ type: 'tableRow', content: [cell(para(run(label, true), run('activité refaite pour tenir en une séance ; question 3 : SECRET-PROF.')))] }],
+  });
+  const doc = (...content: JSONContent[]) => ({ version: 3, content: { type: 'doc', content } });
+
+  it('retire le tableau de la note, par le lien de partage comme par le QR code', () => {
+    const d = doc(para(run('Réponse rédigée attendue.')), note(), para(run('Bilan')));
+    for (const kind of ['share', 'qr'] as const) {
+      const out = JSON.stringify(mobileDoc(d, kind)!.content);
+      expect(out, kind).not.toMatch(/Note professeur|SECRET-PROF/);
+      expect(out, kind).toContain('Réponse rédigée attendue.');
+      expect(out, kind).toContain('Bilan');
+    }
+  });
+
+  it('reconnaît les variantes de l’étiquette, pictogramme devant compris', () => {
+    for (const label of ['Note professeur : ', '👩‍🏫 Note professeur : ', 'Note du professeur : ', 'NOTE PROFESSEUR : ', 'Note pour l’enseignant : ', 'Note prof : ', "Notes de l'enseignante : "])
+      expect(isTeacherNote(note(label)), label).toBe(true);
+    // L'étiquette coupée en deux morceaux de texte (gras, puis normal)
+    expect(isTeacherNote(para(run('Note ', true), run('professeur : à voir')))).toBe(true);
+    // Un texte d'élève qui parle de la note du professeur n'est pas une note
+    for (const text of ['La note du professeur est sur 20.', 'Note : /20', 'Commentaire du professeur :', 'Notez la professeure : elle parle.'])
+      expect(isTeacherNote(para(run(text))), text).toBe(false);
+  });
+
+  it('une note dans une case suivante vide la case, une note en ligne suivante retire la ligne', () => {
+    const table: JSONContent = {
+      type: 'table',
+      content: [
+        { type: 'tableRow', content: [cell(para(run('Document 1'))), cell(para(run('Note professeur : SECRET-PROF')))] },
+        { type: 'tableRow', content: [cell(para(run('Note du professeur : SECRET-PROF'))), cell(para(run('suite SECRET-PROF')))] },
+      ],
+    };
+    const out = mobileDoc(doc(table), 'share')!.content.content as JSONContent[];
+    expect(JSON.stringify(out)).not.toContain('SECRET-PROF');
+    expect(out[0].content).toHaveLength(1);
+    expect(out[0].content![0].content).toHaveLength(2);
+    expect(out[0].content![0].content![1].content).toEqual([{ type: 'paragraph' }]);
+  });
+
+  it('un encadré ou un paragraphe qui commence par l’étiquette est retiré aussi', () => {
+    const d = doc(
+      { type: 'callout', content: [para(run('Note professeur : SECRET-PROF'))] },
+      para(run('Note pour le professeur : SECRET-PROF')),
+      { type: 'callout', content: [para(run('À retenir')), para(run('Note professeur : SECRET-PROF'))] },
+    );
+    const out = mobileDoc(d, 'share')!.content;
+    expect(JSON.stringify(out)).not.toContain('SECRET-PROF');
+    expect(out.content).toEqual([{ type: 'callout', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'À retenir' }] }] }]);
+  });
+});
+
+describe('conseils de notation (« Attendu : ») : retirés sous une réponse, gardés sous la question', () => {
+  const red = (text: string): JSONContent => ({ type: 'text', text, marks: [{ type: 'bold' }, { type: 'textStyle', attrs: { color: '#C00000' } }] });
+  const p = (text: string, hint = false): JSONContent => ({ type: 'paragraph', content: [hint ? red(text) : { type: 'text', text }] });
+  const list = (...items: string[]): JSONContent => ({ type: 'bulletList', content: items.map((t) => ({ type: 'listItem', content: [p(t)] })) });
+  const served = (...content: JSONContent[]) => {
+    const share = mobileDoc({ version: 3, content: { type: 'doc', content } }, 'share')!.content;
+    expect(mobileDoc({ version: 3, content: { type: 'doc', content } }, 'qr')!.content).toEqual(share);
+    return JSON.stringify(share);
+  };
+
+  it('correction de l’activité 2 (07/12/2026) : les conseils sous la réponse et sous l’exemple sortent du document', () => {
+    const out = served(
+      p('1. Document 1 — Explique ce que font les gaz à effet de serre.'),
+      p('Les gaz à effet de serre retiennent une partie de la chaleur. RÉPONSE-1'),
+      p('Attendu : « retiennent la chaleur » et « plus de gaz, donc plus chaud ». CONSEIL-1', true),
+      p('5. À finir à la maison — Réponds au voisin en 4 ou 5 phrases.'),
+      p('Aide : sers-toi de tes réponses 1 à 4.'),
+      p('Exemple : « Le climat a déjà changé dans le passé… » RÉPONSE-5'),
+      p('Attendus : l’effet de serre expliqué · un chiffre du CO₂. À valoriser : l’élève qui reconnaît… CONSEIL-5', true),
+      p('Mots à connaître : effet de serre.'),
+    );
+    expect(out).not.toMatch(/CONSEIL|Attendu|valoriser/);
+    for (const kept of ['RÉPONSE-1', 'RÉPONSE-5', '5. À finir', 'Aide :', 'Mots à connaître']) expect(out).toContain(kept);
+  });
+
+  it('un « Attendu » juste sous la question ou la consigne est la réponse : il reste', () => {
+    for (const question of [
+      '2. [D] Le séisme de Colombie a libéré beaucoup plus d’énergie : pourquoi moins de dégâts ?',
+      '3) Indique ton témoin.',
+      'b) Décris l’évolution.',
+      'Question 1 — Dessin d’observation',
+      'Consigne : observe ton fossile, puis dessine-le.',
+      '→ Réponds sur la feuille séparée.',
+    ]) {
+      const out = served(p(question), p('Attendu : la magnitude mesure l’énergie libérée. RÉPONSE', true));
+      expect(out, question).toContain('RÉPONSE');
+    }
+  });
+
+  it('plusieurs « Attendu » de suite suivent le sort du premier', () => {
+    expect(served(p('1. [D] Liste le matériel.'), p('Attendu : lait UHT. R1', true), p('Attendu : ferment lactique. R2', true))).toMatch(/R1.*R2/);
+    expect(served(p('Une réponse rédigée.'), p('Attendu : C1', true), p('Attendu : C2', true))).not.toMatch(/C1|C2/);
+  });
+
+  it('dans le doute (premier bloc, titre, tableau avant lui), il reste', () => {
+    expect(served(p('Attendu : PREMIER', true))).toContain('PREMIER');
+    expect(served({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Question 4' }] }, p('Attendu : APRES-TITRE', true))).toContain('APRES-TITRE');
+    expect(served({ type: 'table', content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [p('Doc')] }] }] }, p('Attendu : APRES-TABLEAU', true))).toContain('APRES-TABLEAU');
+  });
+
+  it('« Attendus du dessin : » seul sur sa ligne emporte sa liste ; sous la consigne, les deux restent', () => {
+    const afterAnswer = served(p('Exemple de réponse : « … »'), p('Attendus du dessin :', true), list('titre CRIT', 'grossissement CRIT'), p('Suite'));
+    expect(afterAnswer).not.toMatch(/Attendus|CRIT/);
+    expect(afterAnswer).toContain('Suite');
+    const afterQuestion = served(p('→ Réponds sur la feuille séparée.'), p('Attendus (évaluation selon les critères de réussite) :', true), list('titre CRIT'));
+    expect(afterQuestion).toMatch(/Attendus.*CRIT/);
+  });
+
+  it('un texte qui commence par un mot voisin n’est pas un conseil', () => {
+    for (const text of ['Attendue depuis des semaines, la pluie arrive : on mesure.', 'Attendons le résultat : on observe.', 'On attendait : rien.'])
+      expect(served(p('Une réponse.'), p(text)), text).toContain(text.slice(0, 12));
   });
 });
