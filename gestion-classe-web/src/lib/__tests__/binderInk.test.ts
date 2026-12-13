@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JSONContent } from '@tiptap/core';
-import { CELL_SIZE, HAND_FONT, INK_BLUE, INK_GREEN, INK_RED, RULED_SIZE, fillSheet, fillSummaries, hasInk, modelAnswers, plainText, summaryTexts, tickCover } from '../binderInk';
+import { CELL_SIZE, HAND_FONT, INK_BLUE, INK_GREEN, INK_RED, RULED_SIZE, fillSheet, fillSummaries, hasInk, modelAnswers, modelDrawings, plainText, summaryTexts, tickCover } from '../binderInk';
 
 const text = (t: string, marks?: JSONContent['marks']): JSONContent => ({ type: 'text', text: t, ...(marks ? { marks } : {}) });
 const p = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', content });
@@ -128,5 +128,29 @@ describe('copie modèle', () => {
     const filled = fillSheet(sheet, modelAnswers(doc(p(hand('seule réponse')))));
     expect(cellsText(filled.content![0])).toEqual(['Critère', 'seule réponse', '', '']);
     expect(JSON.stringify(filled)).toContain('"lines":4');
+  });
+
+  it('met à la place d’une image de la fiche l’image tracée de la copie modèle (même blockId)', () => {
+    // 4e S2 A2, 13/12/2026 : le graphique à tracer dans un cadre quadrillé (question 1)
+    const image = (blockId: string, path: string, width = 373): JSONContent => ({ type: 'image', attrs: { blockId, path, width, align: 'center', src: null, crop: null, rotate: 0, flip: false } });
+    const grid = image('bloc-grille', 'prof/import/grille.png');
+    const photo = image('bloc-photo', 'prof/import/photo.png');
+    const withImages = doc(photo, grid, zone);
+    const traced = image('bloc-grille', 'prof/import/graphique-corrige.jpg', 534);
+    // L'image de la copie ne compte pas parmi les réponses
+    const copyWithDrawing = doc(p(text('Q1 — '), hand('—')), traced, p(text('Q2 — '), hand('Les ondes ralentissent.')));
+    expect(modelAnswers(copyWithDrawing).map((a) => (a ? a.map((n) => n.text).join('') : null))).toEqual([null, 'Les ondes ralentissent.']);
+    const drawings = modelDrawings(copyWithDrawing);
+    expect([...drawings.keys()]).toEqual(['bloc-grille']);
+
+    const filled = fillSheet(withImages, modelAnswers(copyWithDrawing), INK_BLUE, drawings);
+    expect(filled.content![0]).toEqual(photo);
+    // Le tracé prend la place du cadre, à la taille du cadre
+    expect(filled.content![1].attrs).toMatchObject({ blockId: 'bloc-grille', path: 'prof/import/graphique-corrige.jpg', width: 373, align: 'center' });
+    expect(withImages.content![1].attrs!.path).toBe('prof/import/grille.png'); // la fiche d'origine n'est pas modifiée
+
+    // Une copie qui n'a qu'une image suffit à remplir la fiche ; une image sans fichier n'est rien
+    expect(fillSheet(withImages, [], INK_BLUE, drawings).content![1].attrs!.path).toBe('prof/import/graphique-corrige.jpg');
+    expect(modelDrawings(doc({ type: 'image', attrs: { blockId: 'bloc-grille', path: '' } })).size).toBe(0);
   });
 });
