@@ -15,7 +15,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import type { JSONContent } from '@tiptap/core';
 import type { Board } from '../../lib/boardsQueries';
 import type { SheetRole } from '../../lib/binder';
-import { INK_BLUE, INK_GREEN, fillSheet, fillSummaries, modelAnswers, modelDrawings, tickCover } from '../../lib/binderInk';
+import { INK_BLUE, INK_GREEN, fillSheet, fillSummaries, hasAnswerZones, hasInk, modelAnswers, modelDrawings, tickCover, withAnswerSheet } from '../../lib/binderInk';
 import type { CourseDoc } from '../../lib/course/courseDoc';
 import { COL_W, MARGIN, PAGE_H, PAGE_W, SHEET_GAP } from '../../lib/course/coursePage';
 import { courseExtensions } from '../course/courseExtensions';
@@ -82,7 +82,9 @@ export function GluedSheet({ board, role, companion, left, top, onOpen, student 
     }
     if ((role === 'activity' || role === 'evaluation') && corrected) {
       // Sur une évaluation, ce que l'élève écrit après coup est la correction : au stylo vert
-      const next = fillSheet(doc.content, modelAnswers(corrected.content), role === 'evaluation' ? INK_GREEN : INK_BLUE, modelDrawings(corrected.content));
+      const written = fillSheet(doc.content, modelAnswers(corrected.content), role === 'evaluation' ? INK_GREEN : INK_BLUE, modelDrawings(corrected.content));
+      // Réponses sur une feuille à part (aucune zone sur la fiche) : la copie modèle suit la fiche
+      const next = !hasAnswerZones(doc.content) && hasInk(corrected.content) ? withAnswerSheet(written, corrected.content) : written;
       return next === doc.content ? null : next;
     }
     return null;
