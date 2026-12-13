@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
 import { fromJson } from '../../lib/dbJson';
+import { studentArgs, type StudentKey } from '../../lib/studentKey';
 import { fetchQuestions, type AcademyQuestion, type AcademyAnswer } from '../../lib/academyQueries';
 import { Starfield, FloatingCandles, Candle, Ornament, WaxSeal } from './Atmosphere';
 import { HouseCrest } from './HouseCrest';
@@ -11,11 +12,11 @@ import './tokens.css';
 type Phase = 'intro' | 'question' | 'ranking' | 'submitting' | 'waiting';
 
 interface AcademyQuizProps {
-  studentCode: string;
+  studentKey: StudentKey;
   onComplete?: () => void;
 }
 
-export function AcademyQuiz({ studentCode, onComplete }: AcademyQuizProps) {
+export function AcademyQuiz({ studentKey, onComplete }: AcademyQuizProps) {
   const [phase, setPhase] = useState<Phase>('intro');
   const [questions, setQuestions] = useState<(AcademyQuestion & { answers: AcademyAnswer[] })[]>([]);
   const [qIndex, setQIndex] = useState(0);
@@ -77,11 +78,11 @@ export function AcademyQuiz({ studentCode, onComplete }: AcademyQuizProps) {
     }));
 
     try {
-      console.log('[AcademyQuiz] Submitting test', { studentCode, responses: responses.length, preferences: preferences.length });
+      console.log('[AcademyQuiz] Submitting test', { responses: responses.length, preferences: preferences.length });
 
       const { data: result, error: rpcError } = await supabase
         .rpc('submit_academy_test', {
-          p_code: studentCode,
+          ...studentArgs(studentKey),
           p_responses: responses,
           p_preferences: preferences,
         });
@@ -105,7 +106,7 @@ export function AcademyQuiz({ studentCode, onComplete }: AcademyQuizProps) {
       setError(`Erreur: ${err instanceof Error ? err.message : String(err)}`);
       setPhase('ranking');
     }
-  }, [answers, ranking, studentCode, onComplete]);
+  }, [answers, ranking, studentKey, onComplete]);
 
   return (
     <div className="academy-root" style={{

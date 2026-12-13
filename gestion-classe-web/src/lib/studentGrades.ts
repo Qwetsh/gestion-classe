@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { studentArgs, type StudentKey } from './studentKey';
 import type { GradeStatus } from './gradeStats';
 import type { ActivityDefinition, WorkCorrection } from './productionsQueries';
 
@@ -51,8 +52,8 @@ export interface StudentGradesResult {
   assessments: StudentAssessment[];
 }
 
-export async function fetchStudentGrades(code: string): Promise<StudentGradesResult> {
-  const { data, error } = await supabase.rpc('get_student_grades', { p_code: code });
+export async function fetchStudentGrades(key: StudentKey): Promise<StudentGradesResult> {
+  const { data, error } = await supabase.rpc('get_student_grades', studentArgs(key));
   if (error) throw error;
   const result = data as { enabled?: boolean; assessments?: StudentAssessment[]; error?: string } | null;
   if (!result || result.error) return { enabled: false, assessments: [] };
@@ -68,12 +69,12 @@ export type StudentDocKind = 'subject' | 'correction';
  * revérifie les deux verrous. Le client ne peut donc pas se signer un accès lui-même.
  */
 export async function fetchStudentDocUrl(
-  code: string,
+  key: StudentKey,
   assessmentId: string,
   kind: StudentDocKind,
 ): Promise<string> {
   const { data, error } = await supabase.functions.invoke('student-doc', {
-    body: { code, assessmentId, kind },
+    body: { code: key.code, assessmentId, kind },
   });
   if (error) throw new Error('Document indisponible');
   const url = (data as { url?: string } | null)?.url;
@@ -111,10 +112,10 @@ export interface StudentWorkView {
  * et ne renvoie jamais le corrigé attendu de l'enseignant. null si rien à montrer.
  */
 export async function fetchStudentWorkCorrection(
-  code: string,
+  key: StudentKey,
   assessmentId: string,
 ): Promise<{ activity: StudentWorkActivity; work: StudentWorkView } | null> {
-  const { data, error } = await supabase.rpc('get_student_work_correction', { p_code: code, p_assessment_id: assessmentId });
+  const { data, error } = await supabase.rpc('get_student_work_correction', { ...studentArgs(key), p_assessment_id: assessmentId });
   if (error) throw error;
   const r = data as { found?: boolean; error?: string; activity?: StudentWorkActivity; work?: StudentWorkView } | null;
   if (!r || r.error || !r.found || !r.activity || !r.work) return null;

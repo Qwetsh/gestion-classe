@@ -5,6 +5,7 @@
  */
 import { supabase } from './supabase';
 import { seedSignedUrls } from './boardMedia';
+import { studentArgs, studentBody, type StudentKey } from './studentKey';
 import type { CourseDoc } from './course/courseDoc';
 
 export interface StudentTpItem {
@@ -89,16 +90,16 @@ export class StudentTpError extends Error {
 }
 
 /** TP en groupes de l'élève, du plus récent au plus ancien ; liste vide si le code ne répond pas. */
-export async function fetchStudentTps(code: string): Promise<StudentTpItem[]> {
-  const { data, error } = await supabase.rpc('get_student_tps', { p_code: code });
+export async function fetchStudentTps(key: StudentKey): Promise<StudentTpItem[]> {
+  const { data, error } = await supabase.rpc('get_student_tps', studentArgs(key));
   if (error) throw new StudentTpError('server');
   const res = data as { error?: string; tps?: StudentTpItem[] } | null;
   if (!res || res.error) return [];
   return res.tps ?? [];
 }
 
-export async function fetchStudentTp(code: string, sessionId: string): Promise<StudentTpDetail> {
-  const { data, error } = await supabase.rpc('get_student_tp', { p_code: code, p_session_id: sessionId });
+export async function fetchStudentTp(key: StudentKey, sessionId: string): Promise<StudentTpDetail> {
+  const { data, error } = await supabase.rpc('get_student_tp', { ...studentArgs(key), p_session_id: sessionId });
   if (error) throw new StudentTpError('server');
   const res = data as (StudentTpDetail & { error?: string }) | null;
   if (!res || res.error) throw new StudentTpError(res?.error === 'not_found' ? 'not_found' : 'forbidden');
@@ -123,8 +124,8 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 /** Adresses signées des photos visibles par l'élève (son groupe et toute la classe), par photo. */
-export async function fetchStudentTpPhotoUrls(code: string, sessionId: string): Promise<Record<string, string>> {
-  const res = await call<{ urls?: Record<string, string> }>({ action: 'photos', code, sessionId });
+export async function fetchStudentTpPhotoUrls(key: StudentKey, sessionId: string): Promise<Record<string, string>> {
+  const res = await call<{ urls?: Record<string, string> }>({ action: 'photos', ...studentBody(key), sessionId });
   return res.urls ?? {};
 }
 
@@ -132,13 +133,13 @@ export async function fetchStudentTpPhotoUrls(code: string, sessionId: string): 
  * Lecteur des cours d'un TP : chaque cours est demandé au serveur une fois, et les adresses de ses
  * images, signées par le serveur, sont posées là où le rendu des cours les cherche.
  */
-export function studentTpDocLoader(code: string, sessionId: string): (doc: StudentTpDoc) => Promise<CourseDoc | null> {
+export function studentTpDocLoader(key: StudentKey, sessionId: string): (doc: StudentTpDoc) => Promise<CourseDoc | null> {
   const cache = new Map<string, Promise<CourseDoc | null>>();
   return (d) => {
     const id = `${d.board_id}|${d.updated_at}`;
     let pending = cache.get(id);
     if (!pending) {
-      pending = call<{ doc?: CourseDoc; images?: Record<string, string> }>({ action: 'doc', code, sessionId, boardId: d.board_id }).then((res) => {
+      pending = call<{ doc?: CourseDoc; images?: Record<string, string> }>({ action: 'doc', ...studentBody(key), sessionId, boardId: d.board_id }).then((res) => {
         if (res.images && typeof res.images === 'object') seedSignedUrls(res.images);
         return res.doc && typeof res.doc === 'object' ? res.doc : null;
       });
@@ -158,13 +159,13 @@ export interface DepositedPhoto {
 }
 
 /** Dépose une photo déjà réduite (JPEG en base64). Refus « closed » si le dépôt vient de fermer. */
-export async function uploadStudentTpPhoto(code: string, sessionId: string, imageBase64: string, caption = ''): Promise<DepositedPhoto> {
-  const res = await call<{ photo?: DepositedPhoto }>({ action: 'upload', code, sessionId, image: imageBase64, caption });
+export async function uploadStudentTpPhoto(key: StudentKey, sessionId: string, imageBase64: string, caption = ''): Promise<DepositedPhoto> {
+  const res = await call<{ photo?: DepositedPhoto }>({ action: 'upload', ...studentBody(key), sessionId, image: imageBase64, caption });
   if (!res.photo) throw new StudentTpError('server');
   return res.photo;
 }
 
 /** Retire une photo que l'élève a lui-même déposée (dépôt ouvert seulement). */
-export async function deleteStudentTpPhoto(code: string, sessionId: string, photoId: string): Promise<void> {
-  await call<{ ok?: boolean }>({ action: 'delete', code, sessionId, photoId });
+export async function deleteStudentTpPhoto(key: StudentKey, sessionId: string, photoId: string): Promise<void> {
+  await call<{ ok?: boolean }>({ action: 'delete', ...studentBody(key), sessionId, photoId });
 }
