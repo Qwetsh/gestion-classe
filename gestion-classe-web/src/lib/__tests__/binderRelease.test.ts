@@ -108,6 +108,21 @@ describe('binderItems', () => {
     for (const name of ['eval', 'eval-docs', 'eval-corr']) expect(others, name).not.toContain(ID(name));
   });
 
+  it('une annexe (« (puzzle) ») suit sa fiche comme ses documents : le bilan reste à l’activité', () => {
+    // 4e S2 A3 (Wegener), 13/12/2026 : le puzzle pris pour une deuxième « Activité 3 » faisait
+    // perdre le bilan aux deux, et la correction ne pouvait plus s'ouvrir
+    const lib = [...library, board('a3-puzzle', 'Activité 3 — Wegener (puzzle)', '4e', S1)];
+    const list = binderItems(buildBinder(lib, '4e'), texts);
+    expect(list.filter((i) => i.role === 'activity' && i.chapter === S1).map((i) => NAME(i.anchor))).toEqual(['a1', 'a2', 'a3']);
+    expect(find(list, 'a3').pages).toEqual([page('a3', 'activity', 'Activité 3'), page('a3-puzzle', 'documents', 'Activité 3 — puzzle')]);
+    expect(find(list, 'a3').summary?.paragraphs).toEqual(runs('BILAN-A3'));
+    expect(hasCorrection(find(list, 'a3'))).toBe(true);
+    // Le serveur sert l'annexe avec la fiche, et le bilan quand la correction est ouverte
+    const open = seen([rowFor(find(list, 'a3'), CLASS, { visible: true, correction: true })], lib);
+    expect(open.boards).toEqual(['a3', 'a3-puzzle']);
+    expect(open.ink).toContain('BILAN-A3');
+  });
+
   it('dit si une activité a une correction pour des élèves', () => {
     expect(hasCorrection(item('a1'))).toBe(true);
     expect(hasCorrection(item('s5a1'))).toBe(false);
