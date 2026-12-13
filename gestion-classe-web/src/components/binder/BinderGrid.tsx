@@ -10,10 +10,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen } from 'lucide-react';
 import {
-  bulkChanges, bulkState, bulkTargets, hasCorrection, itemStates, rowFor, staleRows, stateOf,
+  bulkChanges, bulkState, bulkTargets, hasCorrection, itemStates, openedButUnreachable, rowFor, staleRows, stateOf,
   type BinderItem, type BinderItemRow, type BulkKind, type BulkState, type ItemState,
 } from '../../lib/binderRelease';
-import { binderReleaseUnavailable, fetchBinderClasses, fetchBinderItemsOfClasses, saveBinderItems, type BinderClass } from '../../lib/binderReleaseQueries';
+import {
+  binderAccessUnavailable, binderReleaseUnavailable, fetchBinderAccessOfClasses, fetchBinderClasses, fetchBinderItemsOfClasses, saveBinderAccess, saveBinderItems,
+  type BinderAccess, type BinderClass,
+} from '../../lib/binderReleaseQueries';
 import { useBinderLibrary } from './useBinderLibrary';
 import '../../styles/classeur-grille.css';
 
@@ -151,7 +154,7 @@ export function BinderGrid({ userId }: { userId: string }) {
   const { boards, error, levels, level, items, texts, textsFailed } = useBinderLibrary(userId, wantedLevel);
 
   /** Classes du niveau et leurs réglages ; ils ne valent que pour ce niveau. */
-  const [loaded, setLoaded] = useState<{ level: string; classes: BinderClass[]; rows: Map<string, BinderItemRow[]> } | null>(null);
+  const [loaded, setLoaded] = useState<{ level: string; classes: BinderClass[]; rows: Map<string, BinderItemRow[]>; access: Map<string, BinderAccess> } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
   const saving = pending > 0;
@@ -162,9 +165,10 @@ export function BinderGrid({ userId }: { userId: string }) {
     setLoadError(null);
     (async () => {
       const classes = await fetchBinderClasses(userId, level);
-      const all = await fetchBinderItemsOfClasses(classes.map((c) => c.id));
+      const ids = classes.map((c) => c.id);
+      const [all, accesses] = await Promise.all([fetchBinderItemsOfClasses(ids), fetchBinderAccessOfClasses(ids)]);
       const rows = new Map<string, BinderItemRow[]>(classes.map((c) => [c.id, all.filter((r) => r.class_id === c.id)]));
-      if (!cancelled) setLoaded({ level, classes, rows });
+      if (!cancelled) setLoaded({ level, classes, rows, access: new Map(accesses.map((a) => [a.class_id, a])) });
     })().catch((err: unknown) => { if (!cancelled) setLoadError(err instanceof Error ? err.message : 'Réglages illisibles'); });
     return () => { cancelled = true; };
   }, [userId, level]);
@@ -215,6 +219,24 @@ export function BinderGrid({ userId }: { userId: string }) {
     }
   }, [userId, data]);
 
+  /**
+   * Ouvre « Mon classeur » dans l'espace élève de la classe. Seul `tab_enabled` est écrit : un lien
+   * Pronote coupé ou remplacé ailleurs n'est pas remis en place.
+   */
+  const [opening, setOpening] = useState<string | null>(null);
+  const openTab = useCallback(async (classId: string) => {
+    setOpening(classId);
+    setLoadError(null);
+    try {
+      const saved = await saveBinderAccess(userId, classId, { tab_enabled: true });
+      setLoaded((cur) => (cur ? { ...cur, access: new Map(cur.access).set(classId, saved) } : cur));
+    } catch (err: unknown) {
+      setLoadError(err instanceof Error ? `Accès non enregistré : ${err.message}` : 'Accès non enregistré');
+    } finally {
+      setOpening(null);
+    }
+  }, [userId]);
+
   if (error) return <p className="mc-error" role="alert">{error}</p>;
   if (!boards) return <div className="mc-empty">Lecture du classeur…</div>;
   if (!level) {
@@ -226,6 +248,8 @@ export function BinderGrid({ userId }: { userId: string }) {
   }
 
   const unavailable = !!data && binderReleaseUnavailable();
+  /** Classes dont des pages sont ouvertes sans que les élèves puissent les voir. */
+  const unreachable = (classId: string) => !!data && !binderAccessUnavailable() && openedButUnreachable(data.rows.get(classId) ?? [], data.access.get(classId) ?? null);
   return (
     <div className="bg">
       <div className="bg-head">
@@ -262,6 +286,22 @@ export function BinderGrid({ userId }: { userId: string }) {
                     {(staleOf.get(c.id)?.size ?? 0) > 0 && (
                       <span className="bg-stale" title="Des éléments ouverts ne correspondent plus au classeur : ouvrez le classeur de la classe pour les mettre à jour">
                         {staleOf.get(c.id)!.size} à mettre à jour
+                      </span>
+                    )}
+                    {unreachable(c.id) && (
+                      <span className="bg-noaccess">
+                        <span title={`Des pages sont ouvertes à la ${c.name}, mais ni l’espace élève ni le lien Pronote ne sont ouverts : les élèves ne voient rien.`}>
+                          Invisible pour les élèves
+                        </span>
+                        <button
+                          type="button"
+                          className="bg-all bg-all--go"
+                          disabled={opening !== null}
+                          onClick={() => void openTab(c.id)}
+                          title={`Ajoute « Mon classeur » dans l’espace élève de la ${c.name} (rubrique Cours, code à 6 chiffres). Le lien Pronote se règle dans le classeur de la classe.`}
+                        >
+                          {opening === c.id ? 'Ouverture…' : 'Ouvrir l’espace élève'}
+                        </button>
                       </span>
                     )}
                   </th>
