@@ -6,8 +6,12 @@
 //   - le plafond mensuel et la liste des comptes autorisés au MP4 sont appliqués ici,
 //     et non plus dans le navigateur où n'importe qui pouvait les contourner.
 //
+// MP4 : réservé aux comptes complets (table account_privileges, migration 109). L'ancienne liste
+// YT_MP4_ALLOWED_EMAILS (adresses séparées par des virgules) est encore lue, le temps de vérifier
+// que la table suffit ; elle sera retirée ensuite.
+//
 // Secrets : RAPIDAPI_KEY (obligatoire), RAPIDAPI_USER_MD5 (en-tête « x-run » du lien MP3),
-// YT_MP4_ALLOWED_EMAILS (adresses séparées par des virgules ; vide = MP4 fermé à tous).
+// YT_MP4_ALLOWED_EMAILS (facultatif, voir ci-dessus).
 //
 // GET ?info=1              -> { configured, monthly_count, monthly_limit, mp4_allowed }
 // GET ?format=mp3&id=…     -> réponse du service MP3 (+ run)
@@ -59,7 +63,13 @@ Deno.serve(async (req: Request) => {
     .select("id", { count: "exact", head: true })
     .gte("created_at", startOfMonth.toISOString());
   const monthlyCount = count ?? 0;
-  const mp4Allowed = MP4_ALLOWED.includes((user.email ?? "").toLowerCase());
+  const { data: privilege } = await sb
+    .from("account_privileges")
+    .select("user_id")
+    .eq("user_id", user.id)
+    .eq("level", "complet")
+    .maybeSingle();
+  const mp4Allowed = !!privilege || MP4_ALLOWED.includes((user.email ?? "").toLowerCase());
 
   const params = new URL(req.url).searchParams;
   if (params.get("info")) {
