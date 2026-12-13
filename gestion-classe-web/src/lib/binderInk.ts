@@ -8,7 +8,9 @@
  *
  * - Fiche d'activité : les réponses de sa « (copie modèle) » sont écrites à la main, dans l'ordre,
  *   dans ses zones à remplir (zones de lignes, pointillés, cellules vides), et les cases de
- *   « J'ai réussi » sont cochées. La correction ne sert pas : c'est un corrigé pour le professeur
+ *   « J'ai réussi » sont cochées. Ce que l'élève trace ou légende sur une image de la fiche (un
+ *   graphique dans un cadre quadrillé, un schéma à légender) est une image de la copie modèle qui
+ *   porte le même `blockId` que l'image de la fiche : elle la remplace. La correction ne sert pas : c'est un corrigé pour le professeur
  *   (barème et tolérances mêlés aux réponses).
  *
  * L'écriture est une marque ordinaire des cours (police « Écriture attachée », couleur) : le rendu
@@ -195,6 +197,23 @@ export function modelAnswers(copy: JSONContent): ModelAnswer[] {
   return out;
 }
 
+/**
+ * Images de la copie modèle qui remplacent une image de la fiche : le graphique tracé à la place du
+ * cadre quadrillé vide, le schéma légendé à la place du schéma muet. L'image de la copie porte le
+ * même `blockId` que celle de la fiche (un identifiant n'est unique que dans son propre cours).
+ * Elles ne comptent pas parmi les réponses : l'ordre des zones à remplir ne bouge pas.
+ */
+export function modelDrawings(copy: JSONContent): Map<string, JSONContent> {
+  const out = new Map<string, JSONContent>();
+  const visit = (node: JSONContent) => {
+    const id = node.attrs?.blockId;
+    if (node.type === 'image' && typeof id === 'string' && id !== '' && typeof node.attrs?.path === 'string' && node.attrs.path !== '') out.set(id, node);
+    for (const child of node.content ?? []) visit(child);
+  };
+  visit(copy);
+  return out;
+}
+
 const isBlankCell = (n: JSONContent): boolean =>
   (n.type === 'tableCell' || n.type === 'tableHeader')
   && (n.content ?? []).length === 1 && n.content![0].type === 'paragraph' && (n.content![0].content ?? []).length === 0;
@@ -213,16 +232,22 @@ const CHARS_PER_LINE = 78;
  * document : zone d'écriture (le texte est posé sur des lignes, les lignes en trop restent),
  * pointillés dans une phrase (sauf ceux de la ligne d'identité : nom, prénom, classe, date),
  * cellule vide d'un tableau. Sans réponse pour une zone, elle reste vide. Les cases de l'encadré « J'ai réussi » sont cochées.
- * `color` : l'encre (bleu ; vert pour la correction écrite sur une évaluation).
+ * `color` : l'encre (bleu ; vert pour la correction écrite sur une évaluation). `drawings` : les
+ * images tracées par l'élève (modelDrawings), mises à la place de l'image de la fiche de même `blockId`.
  */
-export function fillSheet(sheet: JSONContent, answers: ModelAnswer[], color: string = INK_BLUE): JSONContent {
-  if (!answers.some((a) => a)) return sheet;
+export function fillSheet(sheet: JSONContent, answers: ModelAnswer[], color: string = INK_BLUE, drawings: Map<string, JSONContent> = new Map()): JSONContent {
+  if (!answers.some((a) => a) && drawings.size === 0) return sheet;
   let next = 0;
   const take = (): ModelAnswer | undefined => answers[next++];
   const colored = (ink: JSONContent[], size?: string): JSONContent[] =>
     ink.map((n) => ({ ...n, marks: inkMarks(color, n.marks, size) }));
 
   const visit = (node: JSONContent, success = false): JSONContent[] => {
+    if (node.type === 'image') {
+      const drawn = typeof node.attrs?.blockId === 'string' ? drawings.get(node.attrs.blockId) : undefined;
+      // L'image tracée prend la place de celle de la fiche, à sa taille et à son alignement
+      return drawn ? [{ ...node, attrs: { ...node.attrs, path: drawn.attrs!.path, src: drawn.attrs?.src ?? null, crop: null, rotate: 0, flip: false } }] : [node];
+    }
     if (node.type === 'writingZone') {
       const answer = take();
       if (!answer) return [node];
