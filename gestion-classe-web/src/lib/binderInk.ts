@@ -12,7 +12,8 @@
  *   graphique dans un cadre quadrillé, un schéma à légender) est une image de la copie modèle qui
  *   porte le même `blockId` que l'image de la fiche : elle la remplace. Une fiche sans aucune zone à
  *   remplir (réponses sur une feuille à part) montre la copie modèle à sa suite, comme la feuille
- *   de réponses collée dans le classeur. La correction ne sert pas : c'est un corrigé pour le professeur
+ *   de réponses collée dans le classeur ; de même une copie qui s'intitule « Mes réponses — … »,
+ *   quelles que soient les cases vides de la fiche. La correction ne sert pas : c'est un corrigé pour le professeur
  *   (barème et tolérances mêlés aux réponses).
  *
  * L'écriture est une marque ordinaire des cours (police « Écriture attachée », couleur) : le rendu
@@ -241,6 +242,44 @@ export function hasAnswerZones(sheet: JSONContent): boolean {
  */
 export function withAnswerSheet(sheet: JSONContent, copy: JSONContent): JSONContent {
   return { ...sheet, content: [...(sheet.content ?? []), { type: 'pageBreak' }, ...(copy.content ?? [])] };
+}
+
+/** Titre imprimé qui fait d'une copie modèle une feuille de réponses à part : « Mes réponses — … ». */
+const ANSWER_SHEET = /^\s*mes\s+r[ée]ponses\b/iu;
+
+/**
+ * La copie modèle est-elle une feuille de réponses à part ? Elle le dit par son premier texte,
+ * imprimé : « Mes réponses — … ». Sert quand la fiche a une case vide qui n'attend pas de réponse
+ * (une ligne « Séance 1 : … », un cartouche) : la feuille est collée à la suite, rien n'est écrit
+ * dans la fiche.
+ */
+export function isAnswerSheet(copy: JSONContent): boolean {
+  const first = (copy.content ?? []).find((n) => plainText(n).trim() !== '');
+  return !!first && first.type === 'paragraph' && !hasInk(first) && ANSWER_SHEET.test(plainText(first));
+}
+
+/** Coche les cases de l'encadré « J'ai réussi » (et elles seules). */
+export function tickSuccess(sheet: JSONContent): JSONContent {
+  const visit = (node: JSONContent, inSuccess: boolean): JSONContent => {
+    const success = inSuccess || (node.type === 'callout' && SUCCESS.test(String(node.attrs?.title ?? '')));
+    const next = node.type === 'taskItem' && success ? { ...node, attrs: { ...node.attrs, checked: true } } : node;
+    return next.content ? { ...next, content: next.content.map((c) => visit(c, success)) } : next;
+  };
+  return visit(sheet, false);
+}
+
+/**
+ * La fiche telle que la montre « Afficher la correction » : les réponses de la copie modèle écrites
+ * dans ses zones (fillSheet) ; ou, quand les réponses se font sur une feuille à part (la fiche n'a
+ * aucune zone, ou la copie s'intitule « Mes réponses »), la fiche intacte, ses images tracées et ses
+ * cases « J'ai réussi » cochées, suivie de la copie modèle.
+ */
+export function answeredSheet(sheet: JSONContent, copy: JSONContent, color: string = INK_BLUE): JSONContent {
+  const drawings = modelDrawings(copy);
+  if (hasInk(copy) && (isAnswerSheet(copy) || !hasAnswerZones(sheet))) {
+    return withAnswerSheet(tickSuccess(fillSheet(sheet, [], color, drawings)), copy);
+  }
+  return fillSheet(sheet, modelAnswers(copy), color, drawings);
 }
 
 /** Encadré « J'ai réussi l'activité si je peux : ». */
