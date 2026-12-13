@@ -10,7 +10,9 @@
  *   dans ses zones à remplir (zones de lignes, pointillés, cellules vides), et les cases de
  *   « J'ai réussi » sont cochées. Ce que l'élève trace ou légende sur une image de la fiche (un
  *   graphique dans un cadre quadrillé, un schéma à légender) est une image de la copie modèle qui
- *   porte le même `blockId` que l'image de la fiche : elle la remplace. La correction ne sert pas : c'est un corrigé pour le professeur
+ *   porte le même `blockId` que l'image de la fiche : elle la remplace. Une fiche sans aucune zone à
+ *   remplir (réponses sur une feuille à part) montre la copie modèle à sa suite, comme la feuille
+ *   de réponses collée dans le classeur. La correction ne sert pas : c'est un corrigé pour le professeur
  *   (barème et tolérances mêlés aux réponses).
  *
  * L'écriture est une marque ordinaire des cours (police « Écriture attachée », couleur) : le rendu
@@ -217,6 +219,29 @@ export function modelDrawings(copy: JSONContent): Map<string, JSONContent> {
 const isBlankCell = (n: JSONContent): boolean =>
   (n.type === 'tableCell' || n.type === 'tableHeader')
   && (n.content ?? []).length === 1 && n.content![0].type === 'paragraph' && (n.content![0].content ?? []).length === 0;
+
+/**
+ * La fiche a-t-elle une zone où écrire une réponse (celles que remplit fillSheet) : zone de lignes,
+ * cellule vide, pointillés hors de la ligne d'identité ? Une fiche dont les réponses se font sur
+ * une feuille à part n'en a aucune.
+ */
+export function hasAnswerZones(sheet: JSONContent): boolean {
+  const visit = (node: JSONContent): boolean => {
+    if (node.type === 'writingZone' || node.type === 'dots' || isBlankCell(node)) return true;
+    if (node.type === 'paragraph' && IDENTITY.test(plainText(node))) return false;
+    return (node.content ?? []).some(visit);
+  };
+  return visit(sheet);
+}
+
+/**
+ * Fiche sans zone à remplir (les réponses se font sur une feuille à part) : la copie modèle est
+ * cette feuille de réponses, collée à la suite de la fiche, sur une nouvelle page. Elle est
+ * montrée telle qu'elle est écrite (repères imprimés, réponses à l'écriture de l'élève).
+ */
+export function withAnswerSheet(sheet: JSONContent, copy: JSONContent): JSONContent {
+  return { ...sheet, content: [...(sheet.content ?? []), { type: 'pageBreak' }, ...(copy.content ?? [])] };
+}
 
 /** Encadré « J'ai réussi l'activité si je peux : ». */
 const SUCCESS = /j['’]ai r[ée]ussi/i;

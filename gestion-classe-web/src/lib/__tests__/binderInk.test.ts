@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JSONContent } from '@tiptap/core';
-import { CELL_SIZE, HAND_FONT, INK_BLUE, INK_GREEN, INK_RED, RULED_SIZE, fillSheet, fillSummaries, hasInk, modelAnswers, modelDrawings, plainText, summaryTexts, tickCover } from '../binderInk';
+import { CELL_SIZE, HAND_FONT, INK_BLUE, INK_GREEN, INK_RED, RULED_SIZE, fillSheet, fillSummaries, hasInk, hasAnswerZones, modelAnswers, modelDrawings, plainText, summaryTexts, tickCover, withAnswerSheet } from '../binderInk';
 
 const text = (t: string, marks?: JSONContent['marks']): JSONContent => ({ type: 'text', text: t, ...(marks ? { marks } : {}) });
 const p = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', content });
@@ -128,6 +128,21 @@ describe('copie modèle', () => {
     const filled = fillSheet(sheet, modelAnswers(doc(p(hand('seule réponse')))));
     expect(cellsText(filled.content![0])).toEqual(['Critère', 'seule réponse', '', '']);
     expect(JSON.stringify(filled)).toContain('"lines":4');
+  });
+
+  it('fiche sans zone à remplir : la copie modèle suit la fiche, comme une feuille de réponses', () => {
+    // 4e S2 A3 Wegener, 13/12/2026 : les élèves répondent sur une feuille à part
+    expect(hasAnswerZones(sheet)).toBe(true);
+    expect(hasAnswerZones(doc(table(cell(p(text('Critère'))), blank)))).toBe(true);
+    const identity = p(text('Nom : '), dots, text(' Prénom : '), dots);
+    const bare = doc(identity, p(text('1. Décris ce que tu remarques.')), table(cell(p(text('Colle ici ton puzzle.')))));
+    expect(hasAnswerZones(bare)).toBe(false);
+
+    const answers = doc(p(text('1. ')), p(hand('Les côtes s’emboîtent.')));
+    const shown = withAnswerSheet(bare, answers);
+    expect(shown.content!.map((n) => n.type)).toEqual(['paragraph', 'paragraph', 'table', 'pageBreak', 'paragraph', 'paragraph']);
+    expect(plainText(shown)).toContain('Les côtes s’emboîtent.');
+    expect(bare.content).toHaveLength(3); // la fiche d'origine n'est pas modifiée
   });
 
   it('met à la place d’une image de la fiche l’image tracée de la copie modèle (même blockId)', () => {
