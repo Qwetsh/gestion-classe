@@ -82,8 +82,8 @@ export function BinderLinkButton({ userId, classId, className }: Props) {
 
   return (
     <div className="bd-link" ref={rootRef}>
-      <button type="button" className="bd-btn" aria-expanded={open} aria-pressed={live || tab} onClick={() => setOpen((o) => !o)} title="Par où la classe retrouve son classeur : lien à poser dans Pronote, onglet de l’espace élève">
-        <Link2 size={18} aria-hidden /> <span className="bd-hide-sm">{live && tab ? 'Lien et onglet actifs' : live ? 'Lien actif' : tab ? 'Onglet actif' : 'Accès des élèves'}</span>
+      <button type="button" className="bd-btn" aria-expanded={open} aria-pressed={live || tab} onClick={() => setOpen((o) => !o)} title="Par où la classe retrouve son classeur : lien à poser dans Pronote, espace élève">
+        <Link2 size={18} aria-hidden /> <span className="bd-hide-sm">{live && tab ? 'Lien et espace élève actifs' : live ? 'Lien actif' : tab ? 'Espace élève actif' : 'Accès des élèves'}</span>
       </button>
       {open && (
         <div className="bd-link__panel" role="dialog" aria-label={`Accès des élèves au classeur de la ${className}`}>
@@ -134,11 +134,11 @@ export function BinderLinkButton({ userId, classId, className }: Props) {
               <p className="bd-link__title bd-link__title--next">Espace élève</p>
               <p className="bd-link__text">
                 {tab
-                  ? `Les élèves de la ${className} ont un onglet « Classeur » dans leur espace (code à 6 chiffres).`
-                  : `Ajoute un onglet « Classeur » dans l’espace élève de la ${className} (code à 6 chiffres). L’élève témoin le voit dès que vous avez ouvert quelque chose à la classe.`}
+                  ? `Les élèves de la ${className} trouvent « Mon classeur » dans leur espace, rubrique Cours (code à 6 chiffres).`
+                  : `Ajoute « Mon classeur » dans l’espace élève de la ${className}, rubrique Cours (code à 6 chiffres). Sans cela, les élèves ne voient pas les pages ouvertes. L’élève témoin le voit dès que vous avez ouvert quelque chose à la classe.`}
               </p>
               <button type="button" className={tab ? 'bd-link__ghost' : 'bd-link__main'} disabled={busy} onClick={() => void save({ tab_enabled: !tab })}>
-                {tab ? 'Retirer l’onglet' : 'Ouvrir l’onglet'}
+                {tab ? 'Retirer de l’espace élève' : 'Ouvrir dans l’espace élève'}
               </button>
             </>
           )}

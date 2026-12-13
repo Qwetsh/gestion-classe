@@ -53,3 +53,7 @@
 
 /* Cases « tout » sur la ligne d'un groupe : même case, texte du groupe */
 .bg-check--bulk { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+/* Classe dont des pages sont ouvertes sans espace élève ni lien : les élèves ne voient rien */
+.bg-noaccess { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 4px; font-size: 11px; font-weight: 600; color: var(--accent-ink); }
+.bg-noaccess .bg-all { height: 24px; padding: 0 8px; font-size: 11px; }

@@ -276,6 +276,19 @@ export function itemStates(rows: BinderItemRow[]): Map<string, ItemState> {
 
 export const stateOf = (states: Map<string, ItemState>, anchor: string | undefined): ItemState => (anchor ? states.get(anchor) ?? CLOSED : CLOSED);
 
+/**
+ * Des pages sont ouvertes à la classe, mais ses élèves n'ont aucun chemin pour les voir : ni la
+ * partie « Mon classeur » de l'espace élève, ni le lien Pronote. Cocher une page ne suffit pas :
+ * l'accès se règle à part (table `class_binders`), et rien ne s'ouvre tant qu'il est fermé.
+ */
+export function openedButUnreachable(
+  rows: Pick<BinderItemRow, 'visible'>[],
+  access: { tab_enabled: boolean; link_enabled: boolean; link_token: string | null } | null,
+): boolean {
+  if (!rows.some((r) => r.visible)) return false;
+  return !access || (!access.tab_enabled && !(access.link_enabled && !!access.link_token));
+}
+
 // ---------------------------------------------------------------------------------------------
 // Ce que la classe voit
 // ---------------------------------------------------------------------------------------------

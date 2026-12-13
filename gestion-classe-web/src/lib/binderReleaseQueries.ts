@@ -119,6 +119,15 @@ export async function fetchBinderAccess(classId: string): Promise<BinderAccess |
   return (data as BinderAccess | null) ?? null;
 }
 
+/** Accès de plusieurs classes d'un coup (grille de « Mes cours ») ; une classe sans ligne n'en a aucun. */
+export async function fetchBinderAccessOfClasses(classIds: string[]): Promise<BinderAccess[]> {
+  if (accessMissing || classIds.length === 0) return [];
+  const { data, error } = await supabase.from('class_binders').select(ACCESS_COLUMNS).in('class_id', classIds);
+  if (isMissingAccess(error)) { accessMissing = true; return []; }
+  if (error) throw error;
+  return (data ?? []) as BinderAccess[];
+}
+
 /** Change un réglage de l'accès d'une classe qui en a déjà un : seules les colonnes de `patch` bougent. */
 export async function updateBinderAccess(classId: string, patch: Partial<Omit<BinderAccess, 'class_id'>>): Promise<BinderAccess> {
   const { data, error } = await supabase
