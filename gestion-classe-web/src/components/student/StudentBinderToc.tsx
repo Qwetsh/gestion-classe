@@ -3,6 +3,7 @@ import { BookOpen, ChevronRight } from 'lucide-react';
 import { SECTION_LABEL, type SheetRole } from '../../lib/binder';
 import { pagesFromReleased } from '../../lib/binderRelease';
 import { fetchStudentToc, type StudentToc } from '../../lib/studentBinder';
+import type { StudentKey } from '../../lib/studentKey';
 
 /** Ce qui distingue deux pages d'une même activité dans le sommaire. */
 const ROLE_NOTE: Partial<Record<SheetRole, string>> = {
@@ -14,8 +15,8 @@ type Line = { head: string } | { key: string; label: string; note?: string };
 interface Group { title: string | null; lines: Line[] }
 
 interface Props {
-  /** Code de l'élève : le serveur ne rend que ce que le professeur a ouvert à sa classe. */
-  code: string;
+  /** Code de l'élève (et professeur choisi) : le serveur ne rend que ce que le professeur a ouvert à sa classe. */
+  studentKey: StudentKey;
   /** Ouvre le classeur, sur une page donnée (sa clé) ou au début. */
   onOpen: (pageKey?: string) => void;
 }
@@ -27,20 +28,20 @@ interface Props {
  * Mêmes pages et même ordre que le classeur (`pagesFromReleased`). Si le sommaire ne répond pas,
  * il reste une ligne qui ouvre le classeur au début.
  */
-export function StudentBinderToc({ code, onOpen }: Props) {
-  /** Sommaire lu pour un code ; il ne vaut que pour lui. */
-  const [loaded, setLoaded] = useState<{ code: string; toc: StudentToc | null } | null>(null);
+export function StudentBinderToc({ studentKey, onOpen }: Props) {
+  /** Sommaire lu pour une clé ; il ne vaut que pour lui. */
+  const [loaded, setLoaded] = useState<{ studentKey: StudentKey; toc: StudentToc | null } | null>(null);
 
   useEffect(() => {
     let alive = true;
-    fetchStudentToc({ code }).then(
-      (toc) => { if (alive) setLoaded({ code, toc }); },
-      () => { if (alive) setLoaded({ code, toc: null }); },
+    fetchStudentToc(studentKey).then(
+      (toc) => { if (alive) setLoaded({ studentKey, toc }); },
+      () => { if (alive) setLoaded({ studentKey, toc: null }); },
     );
     return () => { alive = false; };
-  }, [code]);
+  }, [studentKey]);
 
-  const mine = loaded?.code === code ? loaded : null;
+  const mine = loaded?.studentKey === studentKey ? loaded : null;
   const groups = useMemo<Group[]>(() => {
     const toc = mine?.toc;
     if (!toc) return [];

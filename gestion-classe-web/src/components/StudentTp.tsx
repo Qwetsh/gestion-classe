@@ -26,6 +26,7 @@ import {
   type StudentTpPhoto,
 } from '../lib/studentTp';
 import { tpGroupColor } from '../lib/tpGroupSheet';
+import type { StudentKey } from '../lib/studentKey';
 import { CourseReadOnly } from './student/CourseReadOnly';
 
 // Les couleurs sont celles de l'espace élève (styles/eleve.css, racine `.el`) : les TP suivent le
@@ -81,14 +82,14 @@ const Chevron = ({ dir }: { dir: 'left' | 'right' }) => (
 );
 
 interface Props {
-  code: string;
+  studentKey: StudentKey;
   className: string;
   onClose: () => void;
   /** TP sur lequel ouvrir directement (depuis l'accueil de l'espace élève), et sa partie. */
   start?: { id: string; part?: Part } | null;
 }
 
-export function StudentTp({ code, className, onClose, start }: Props) {
+export function StudentTp({ studentKey, className, onClose, start }: Props) {
   const [items, setItems] = useState<StudentTpItem[] | null>(null);
   const [listError, setListError] = useState(false);
   const [opened, setOpened] = useState<{ id: string; part?: Part } | null>(start ?? null);
@@ -104,17 +105,17 @@ export function StudentTp({ code, className, onClose, start }: Props) {
 
   useEffect(() => {
     let alive = true;
-    fetchStudentTps(code)
+    fetchStudentTps(studentKey)
       .then((list) => { if (alive) setItems(list); })
       .catch(() => { if (alive) setListError(true); });
     return () => { alive = false; };
-  }, [code]);
+  }, [studentKey]);
 
   return (
     <div role="dialog" aria-modal="true" aria-label="TP" style={{ position: 'fixed', inset: 0, zIndex: 200, background: V.bg, overflowY: 'auto', fontFamily: 'Inter, system-ui, sans-serif', color: V.text }}>
       <div style={{ maxWidth: 520, margin: '0 auto', minHeight: '100%', paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}>
         {opened ? (
-          <TpDetail key={opened.id} code={code} sessionId={opened.id} initialPart={opened.part} onBack={() => setOpened(null)} />
+          <TpDetail key={opened.id} studentKey={studentKey} sessionId={opened.id} initialPart={opened.part} onBack={() => setOpened(null)} />
         ) : (
           <TpList className={className} items={items} failed={listError} onOpen={(id, part) => setOpened({ id, part })} onClose={onClose} />
         )}
@@ -209,17 +210,17 @@ function TpList({ className, items, failed, onOpen, onClose }: {
   );
 }
 
-function TpDetail({ code, sessionId, initialPart, onBack }: { code: string; sessionId: string; initialPart?: Part; onBack: () => void }) {
+function TpDetail({ studentKey, sessionId, initialPart, onBack }: { studentKey: StudentKey; sessionId: string; initialPart?: Part; onBack: () => void }) {
   const [detail, setDetail] = useState<StudentTpDetail | null>(null);
   const [failed, setFailed] = useState(false);
   const [part, setPart] = useState<Part>(initialPart ?? 'fiche');
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [zoom, setZoom] = useState<StudentTpPhoto | null>(null);
-  const loadDoc = useMemo(() => studentTpDocLoader(code, sessionId), [code, sessionId]);
+  const loadDoc = useMemo(() => studentTpDocLoader(studentKey, sessionId), [studentKey, sessionId]);
 
   useEffect(() => {
     let alive = true;
-    fetchStudentTp(code, sessionId)
+    fetchStudentTp(studentKey, sessionId)
       .then((d) => {
         if (!alive) return;
         setDetail(d);
@@ -227,12 +228,12 @@ function TpDetail({ code, sessionId, initialPart, onBack }: { code: string; sess
         const has = (k: Part) => (k === 'photos' ? d.photos.length > 0 : k === 'protocole' ? d.docs.some((x) => x.kind === k) || (d.template?.protocol.length ?? 0) > 0 : d.docs.some((x) => x.kind === k));
         if (!initialPart) setPart((['fiche', 'protocole', 'documents', 'photos'] as Part[]).find(has) ?? 'fiche');
         if (d.photos.length > 0) {
-          fetchStudentTpPhotoUrls(code, sessionId).then((u) => { if (alive) setUrls(u); }).catch(() => { /* les vignettes restent grises */ });
+          fetchStudentTpPhotoUrls(studentKey, sessionId).then((u) => { if (alive) setUrls(u); }).catch(() => { /* les vignettes restent grises */ });
         }
       })
       .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
-  }, [code, sessionId, initialPart]);
+  }, [studentKey, sessionId, initialPart]);
 
   const depositOpen = detail?.deposit?.open === true;
   const onDeposited = useCallback((photo: { id: string; created_at: string; caption: string | null; url: string | null }) => {
@@ -245,7 +246,7 @@ function TpDetail({ code, sessionId, initialPart, onBack }: { code: string; sess
   const removeMine = async (ph: StudentTpPhoto) => {
     if (!window.confirm('Retirer cette photo ? Ton groupe ne la verra plus.')) return;
     try {
-      await deleteStudentTpPhoto(code, sessionId, ph.id);
+      await deleteStudentTpPhoto(studentKey, sessionId, ph.id);
       setDetail((d) => (d ? { ...d, photos: d.photos.filter((x) => x.id !== ph.id) } : d));
     } catch (e) {
       if (e instanceof StudentTpError && e.kind === 'closed') { onClosed(); window.alert('Le dépôt est fermé : la photo reste.'); }
@@ -306,7 +307,7 @@ function TpDetail({ code, sessionId, initialPart, onBack }: { code: string; sess
               : <ProtocolCard template={detail.template} />)}
             {part === 'photos' && (
               <>
-                <DepositPanel code={code} sessionId={sessionId} deposit={detail.deposit} onDeposited={onDeposited} onClosed={onClosed} />
+                <DepositPanel studentKey={studentKey} sessionId={sessionId} deposit={detail.deposit} onDeposited={onDeposited} onClosed={onClosed} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 12, fontWeight: 600, color: V.muted }}>Photos du groupe {detail.group.name}</span>
                   <span style={{ fontSize: 12, color: V.muted }}>{detail.group.members.map((m) => (m.me ? 'toi' : m.pseudo)).join(', ')}</span>
@@ -380,8 +381,8 @@ interface Upload {
  * photos du téléphone. Chaque photo est réduite ici sous 1 Mo, puis envoyée l'une après l'autre ;
  * sans réseau, elle attend et repart d'elle-même quand le réseau revient (tant que la page est ouverte).
  */
-function DepositPanel({ code, sessionId, deposit, onDeposited, onClosed }: {
-  code: string;
+function DepositPanel({ studentKey, sessionId, deposit, onDeposited, onClosed }: {
+  studentKey: StudentKey;
   sessionId: string;
   deposit: StudentTpDetail['deposit'];
   onDeposited: (photo: { id: string; created_at: string; caption: string | null; url: string | null }) => void;
@@ -411,7 +412,7 @@ function DepositPanel({ code, sessionId, deposit, onDeposited, onClosed }: {
         if (!item.blob) { queue.current.shift(); continue; }
         patch(item.key, { state: 'sending', message: undefined });
         try {
-          const photo = await uploadStudentTpPhoto(code, sessionId, await blobToBase64(item.blob));
+          const photo = await uploadStudentTpPhoto(studentKey, sessionId, await blobToBase64(item.blob));
           queue.current.shift();
           drop(item.key);
           onDeposited(photo);
@@ -434,7 +435,7 @@ function DepositPanel({ code, sessionId, deposit, onDeposited, onClosed }: {
     } finally {
       busy.current = false;
     }
-  }, [code, sessionId, onDeposited, onClosed, patch, drop]);
+  }, [studentKey, sessionId, onDeposited, onClosed, patch, drop]);
 
   useEffect(() => {
     const onOnline = () => { void pump(); };

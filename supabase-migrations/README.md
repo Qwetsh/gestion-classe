@@ -8,7 +8,7 @@ Il n'y a pas d'application automatique. Une migration est appliquée à la main,
 
 Règle : **pas de migration en production sans son fichier dans `master`**, et inversement. Le contrôle se fait en comparant ce dossier à la liste des migrations enregistrées (`list_migrations`).
 
-Prochain numéro libre : **110** (106 et 107 sont pris par deux branches non fusionnées, 108 par le QR de la fiche de correction, 109 par les comptes complets).
+Prochain numéro libre : **111** (106 et 107 sont pris par deux branches non fusionnées, 108 par le QR de la fiche de correction, 109 par les comptes complets, 110 par le code élève partagé).
 
 Après l'avoir appliquée, régénérer la description de la base que lit le code web, et la commiter dans la même PR :
 

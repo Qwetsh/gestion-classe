@@ -8,6 +8,7 @@ import {
 } from '../lib/studentGrades';
 import { formatGrade, STATUS_LABEL, studentAverage, type GradeStatus } from '../lib/gradeStats';
 import { StudentWorkSheet } from './StudentWorkSheet';
+import type { StudentKey } from '../lib/studentKey';
 import { GradeDetailsView, type DetailsPalette } from './GradeDetailsView';
 import { parseGradeDetails } from '../lib/gradeDetails';
 
@@ -50,7 +51,7 @@ function averageOf(rows: StudentAssessment[], period: number | null): number | n
   );
 }
 
-export function StudentGrades({ code }: { code: string }) {
+export function StudentGrades({ studentKey }: { studentKey: StudentKey }) {
   const [rows, setRows] = useState<StudentAssessment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
@@ -60,11 +61,11 @@ export function StudentGrades({ code }: { code: string }) {
 
   useEffect(() => {
     let alive = true;
-    fetchStudentGrades(code)
+    fetchStudentGrades(studentKey)
       .then((r) => { if (alive) setRows(r.assessments); })
       .catch(() => { if (alive) setError('Impossible de charger tes notes.'); });
     return () => { alive = false; };
-  }, [code]);
+  }, [studentKey]);
 
   const openDoc = async (assessment: StudentAssessment, kind: StudentDocKind) => {
     const key = `${assessment.id}|${kind}`;
@@ -74,7 +75,7 @@ export function StudentGrades({ code }: { code: string }) {
     // après un aller-retour réseau, car elle n'est plus liée au clic.
     const tab = window.open('', '_blank');
     try {
-      const url = await fetchStudentDocUrl(code, assessment.id, kind);
+      const url = await fetchStudentDocUrl(studentKey, assessment.id, kind);
       if (tab) tab.location.href = url;
       else window.location.href = url;
     } catch {
@@ -197,7 +198,7 @@ export function StudentGrades({ code }: { code: string }) {
       })}
 
       {sheet && (
-        <StudentWorkSheet code={code} assessmentId={sheet.id} assessmentName={sheet.name} onClose={() => setSheet(null)} />
+        <StudentWorkSheet studentKey={studentKey} assessmentId={sheet.id} assessmentName={sheet.name} onClose={() => setSheet(null)} />
       )}
     </>
   );

@@ -19,6 +19,8 @@ interface Props {
   onOpenImplication: () => void;
   onOpenStamps: () => void;
   onLogout: () => void;
+  /** Le code ouvre l'espace chez plusieurs professeurs : revient au choix. Absent sinon. */
+  onSwitchTeacher?: () => void;
   /** Nom du thème en cours ; l'appui ouvre l'écran « Mon thème ». */
   themeName: string;
   /** Nombre de thèmes gagnés que l'élève n'a pas encore choisis. */
@@ -38,7 +40,7 @@ const listOf = (names: string[]): string => (names.length <= 1 ? names.join('') 
  * dernière note, puis le trimestre en trois chiffres. Une section sans contenu ne s'affiche pas.
  */
 export function StudentHome({
-  data, activeTp, onOpenTp, lastGrade, stampCount, bonusToPick, onOpenMarks, onOpenImplication, onOpenStamps, onLogout, themeName, themeCredits, onOpenThemes,
+  data, activeTp, onOpenTp, lastGrade, stampCount, bonusToPick, onOpenMarks, onOpenImplication, onOpenStamps, onLogout, onSwitchTeacher, themeName, themeCredits, onOpenThemes,
 }: Props) {
   const firstName = data.pseudo.split(' ')[0] || data.pseudo;
   const tpLine = activeTp
@@ -53,6 +55,11 @@ export function StudentHome({
         <div className="el-head__titles">
           <span className="el-kicker">{data.class_name} · Trimestre {data.trimester}</span>
           <h1 className="el-h1">Bonjour {firstName}</h1>
+          {onSwitchTeacher && (
+            <button type="button" className="el-btn" onClick={onSwitchTeacher} style={{ alignSelf: 'flex-start', padding: '0 12px', marginLeft: -12, fontSize: 14, color: 'var(--el-indigo-ink)' }}>
+              Changer de professeur
+            </button>
+          )}
         </div>
         <button type="button" className="el-btn" onClick={onLogout} style={{ padding: '0 12px', fontSize: 14, color: 'var(--el-muted)' }}>
           <LogOut size={18} aria-hidden /> Quitter

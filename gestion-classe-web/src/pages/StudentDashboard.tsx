@@ -1,8 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { Archive, BookOpen, Box, ChevronLeft, FlaskConical } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { fromJson } from '../lib/dbJson';
 import { studentBinderOpen } from '../lib/studentBinder';
+import type { StudentKey } from '../lib/studentKey';
 import { StudentBinderView } from '../components/binder/StudentBinderView';
 import { fetchStudentTps, type StudentTpItem } from '../lib/studentTp';
 import { StudentTp, type Part as TpPart } from '../components/StudentTp';
@@ -17,11 +16,14 @@ import { sceneTransition } from '../lib/studentSceneTransition';
 import { StudentHome } from '../components/student/StudentHome';
 import { StudentImplication } from '../components/student/StudentImplication';
 import { StudentThemePicker } from '../components/student/StudentThemePicker';
-import type { DashboardData } from '../lib/studentDashboard';
+import {
+  fetchStudentAcademy, fetchStudentDashboard, fetchStudentStamps, forgetSpace, rememberSpace, rememberedSpace, selectStudentBonus,
+  type DashboardData, type StudentAcademy, type StudentSpace,
+} from '../lib/studentDashboard';
+import { StudentSpaceChooser } from '../components/student/StudentSpaceChooser';
 import { StudentNav, type StudentView } from '../components/student/StudentNav';
 import { StudentStamps, type StampData } from '../components/student/StudentStamps';
 import { fetchStudentGrades, type StudentAssessment } from '../lib/studentGrades';
-import type { HouseId } from '../lib/academyQueries';
 import { DEFAULT_STUDENT_THEME, readStudentTheme, saveStudentTheme, studentTheme, studentThemeFontUrl, type StudentThemeId } from '../lib/studentThemes';
 import {
   FREE_THEME_RIGHTS, chooseStudentTheme, fetchStudentThemeRights, isThemeUnlocked, themeToApply, unlockStudentTheme, type StudentThemeRights,
@@ -43,9 +45,18 @@ const ACADEMY_FONT = "'Cormorant Garamond', Georgia, serif";
 /** Sous-écrans de « Cours » : le sommaire, puis les annales ou la réalité augmentée dans la page. */
 type CoursPart = 'hub' | 'annales' | 'ar';
 
+/** Clé vide, stable d'un affichage à l'autre (l'espace n'est jamais affiché sans clé). */
+const NO_KEY: StudentKey = { code: '' };
+
 export function StudentDashboard() {
   const [code, setCode] = useState(['', '', '', '', '', '']);
   const [data, setData] = useState<DashboardData | null>(null);
+  /** Clé de l'élève connecté (code, et professeur choisi si le code en ouvre plusieurs). */
+  const [studentKey, setStudentKey] = useState<StudentKey | null>(null);
+  /** Le code ouvre l'espace chez plusieurs professeurs : liste à proposer (écran de choix). */
+  const [spacesToChoose, setSpacesToChoose] = useState<StudentSpace[] | null>(null);
+  /** Professeurs de ce code, une fois l'espace ouvert (lien « Changer de professeur ») ; null : un seul. */
+  const [spaces, setSpaces] = useState<StudentSpace[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -61,9 +72,9 @@ export function StudentDashboard() {
   const [marks, setMarks] = useState<StudentAssessment[]>([]);
   // Classeur : ouvert par la classe (class_binders.tab_enabled) ; le serveur du classeur
   // le dit lui-même. Il s'ouvre en plein écran, par-dessus l'espace élève.
-  /** Code de l'élève dont la classe a le classeur ouvert (null : pas de classeur). */
-  const [binderCode, setBinderCode] = useState<string | null>(null);
-  const showBinder = binderCode !== null;
+  /** Clé de l'élève dont la classe a le classeur ouvert (null : pas de classeur). */
+  const [binderKey, setBinderKey] = useState<StudentKey | null>(null);
+  const showBinder = binderKey !== null;
   const [binderOpen, setBinderOpen] = useState(false);
   /** Page sur laquelle le classeur s'ouvre (clé donnée par le sommaire de « Cours ») ; null : au début. */
   const [binderStart, setBinderStart] = useState<string | null>(null);
@@ -87,8 +98,8 @@ export function StudentDashboard() {
   }, []);
   // TP en groupes (PLAN_tp_groupes.md, lot 3) : visible dès que l'élève a fait partie d'un groupe,
   // sans réglage de classe. Plein écran par-dessus l'espace, comme le classeur (même retour du téléphone).
-  /** Code de l'élève qui a au moins un TP (null : pas d'entrée). */
-  const [tpCode, setTpCode] = useState<string | null>(null);
+  /** Clé de l'élève qui a au moins un TP (null : pas d'entrée). */
+  const [tpKey, setTpKey] = useState<StudentKey | null>(null);
   /** Le TP en cours de l'élève, pour l'accueil. */
   const [activeTp, setActiveTp] = useState<StudentTpItem | null>(null);
   const [tpOpen, setTpOpen] = useState(false);
@@ -116,11 +127,12 @@ export function StudentDashboard() {
   const showStamps = isWitness || !!data?.tabs?.stamps;
   const showAnnales = isWitness || !!data?.tabs?.annales;
   const [stampData, setStampData] = useState<StampData | null>(null);
-  const [academyData, setAcademyData] = useState<{ enabled: boolean; house: HouseId | null; test_completed: boolean; classId: string | null } | null>(null);
+  const [academyData, setAcademyData] = useState<StudentAcademy | null>(null);
   const [stampLoading, setStampLoading] = useState(false);
   const [stampError, setStampError] = useState<string | null>(null);
   const [bonusSaved, setBonusSaved] = useState(false);
-  const currentCodeRef = useRef('');
+  /** Clé de la dernière connexion demandée : une réponse pour une autre clé est ignorée. */
+  const keyRef = useRef<StudentKey | null>(null);
   const [muted, setMuted] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** Thème de l'espace, gardé sur l'appareil (lib/studentThemes.ts). L'onglet Maison n'en dépend pas. */
@@ -137,16 +149,16 @@ export function StudentDashboard() {
     applyTheme(id);
     // Le décor d'un thème est en haut de la page : on y remonte pour le voir
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    const code = currentCodeRef.current;
-    if (!code || !themeRights) return;
-    void chooseStudentTheme(code, id).then((change) => { if (change.rights && currentCodeRef.current === code) setThemeRights(change.rights); });
+    const key = keyRef.current;
+    if (!key || !themeRights) return;
+    void chooseStudentTheme(key, id).then((change) => { if (change.rights && keyRef.current === key) setThemeRights(change.rights); });
   };
   /** Débloque un thème gagné, puis l'applique. */
   const unlockTheme = async (id: StudentThemeId): Promise<boolean> => {
-    const code = currentCodeRef.current;
-    if (!code) return false;
-    const change = await unlockStudentTheme(code, id);
-    if (currentCodeRef.current !== code) return false;
+    const key = keyRef.current;
+    if (!key) return false;
+    const change = await unlockStudentTheme(key, id);
+    if (keyRef.current !== key) return false;
     if (change.rights) setThemeRights(change.rights);
     if (change.error || !change.rights) return false;
     applyTheme(id);
@@ -264,53 +276,70 @@ export function StudentDashboard() {
     }
   }, [code]);
 
-  const handleSubmit = async (override?: string) => {
-    const fullCode = override ?? code.join('');
+  const handleSubmit = (override?: string) => openSpace(override ?? code.join(''));
+
+  /**
+   * Ouvre l'espace de l'élève. Sans `choice`, le code seul ; s'il ouvre l'espace chez plusieurs
+   * professeurs, on reprend le choix gardé sur l'appareil, ou on propose la liste.
+   */
+  const openSpace = async (fullCode: string, choice?: { studentId: string; spaces: StudentSpace[] }): Promise<void> => {
     if (fullCode.length !== 6) return;
+    const key: StudentKey = choice ? { code: fullCode, studentId: choice.studentId } : { code: fullCode };
+    keyRef.current = key;
     setIsLoading(true);
     setError(null);
-    currentCodeRef.current = fullCode;
 
     try {
       // Les droits de thème sont demandés en même temps que le reste : le bon thème est posé avant
       // que la page s'affiche (un thème de l'appareil auquel cet élève n'a pas droit n'apparaît pas).
-      const themesAsked = fetchStudentThemeRights(fullCode).catch(() => null);
-      const { data: rawResult, error: rpcError } = await supabase.rpc('get_student_dashboard', { p_code: fullCode });
-      if (rpcError) throw rpcError;
-      // Les deux refus de get_student_dashboard : code inconnu ou bloqué, et élève présent chez plusieurs
-      // enseignants (espaces partagés, pas encore proposés ici).
-      const result = fromJson<(DashboardData & { error?: 'invalid_code' | 'choose_space'; bavardages?: number }) | null>(rawResult);
-      if (!result) throw new Error('réponse vide');
-      if (result?.error) {
-        setError(result.error === 'invalid_code' ? 'Code incorrect. Vérifie et réessaie.' : 'Erreur inconnue');
+      const themesAsked = fetchStudentThemeRights(key).catch(() => null);
+      const answer = await fetchStudentDashboard(key);
+      if (keyRef.current !== key) return;
+      if (answer.kind === 'choose') {
+        const known = choice ? null : rememberedSpace(answer.spaces);
+        if (known) return await openSpace(fullCode, { studentId: known, spaces: answer.spaces });
+        setSpacesToChoose(answer.spaces);
         setIsLoading(false);
         return;
       }
-      // La RPC get_student_dashboard renvoie « bavardages » (nom historique du type d'événement) ;
-      // l'interface parle de « malus » depuis le renommage des libellés.
+      if (answer.kind === 'invalid') {
+        // La fiche choisie a disparu (élève retiré chez ce professeur) : on oublie ce choix et on
+        // repart du code seul, qui mène à la fiche restante ou à la liste.
+        if (choice) {
+          forgetSpace(choice.spaces);
+          return await openSpace(fullCode);
+        }
+        setSpacesToChoose(null);
+        setError('Code incorrect. Vérifie et réessaie.');
+        setIsLoading(false);
+        return;
+      }
+      if (choice) rememberSpace(choice.studentId, choice.spaces);
       const served = await themesAsked;
+      if (keyRef.current !== key) return;
       const wanted = themeToApply(served ?? FREE_THEME_RIGHTS, readStudentTheme(), DEFAULT_STUDENT_THEME);
       setThemeRights(served);
       applyTheme(wanted);
       // Premier passage depuis que le thème est gardé par le serveur : on lui confie celui de l'appareil
-      if (served && !served.chosen && wanted !== DEFAULT_STUDENT_THEME) void chooseStudentTheme(fullCode, wanted);
-      setData({ ...result, malus: Number(result.malus ?? result.bavardages ?? 0) });
+      if (served && !served.chosen && wanted !== DEFAULT_STUDENT_THEME) void chooseStudentTheme(key, wanted);
+      setSpacesToChoose(null);
+      setSpaces(choice && choice.spaces.length > 1 ? choice.spaces : null);
+      setStudentKey(key);
+      setData(answer.data);
 
       // Tampons
       setStampLoading(true);
       setStampError(null);
-      try {
-        const { data: sData, error: sErr } = await supabase.rpc('get_student_stamps', { p_code: fullCode });
-        if (!sErr && sData) setStampData(fromJson<StampData>(sData));
-        else setStampError('Impossible de charger les tampons');
-      } catch {
-        setStampError('Erreur de chargement des tampons');
-      }
+      const stamps = await fetchStudentStamps(key).catch(() => null);
+      if (keyRef.current !== key) return;
+      setStampData(stamps);
+      if (!stamps) setStampError('Impossible de charger les tampons');
       setStampLoading(false);
 
-      // Notes d'évaluation : la RPC dit elle-même si elles sont ouvertes à la classe.
+      // Notes d'évaluation : la fonction dit elle-même si elles sont ouvertes à la classe.
       try {
-        const grades = await fetchStudentGrades(fullCode);
+        const grades = await fetchStudentGrades(key);
+        if (keyRef.current !== key) return;
         setShowMarks(grades.enabled);
         setMarks(grades.enabled ? grades.assessments : []);
       } catch {
@@ -319,45 +348,35 @@ export function StudentDashboard() {
       }
 
       // Classeur : le serveur dit s'il est ouvert à la classe (rien d'autre n'est lu ici).
-      void studentBinderOpen({ code: fullCode }).then((open) => { if (currentCodeRef.current === fullCode) setBinderCode(open ? fullCode : null); });
+      void studentBinderOpen(key).then((open) => { if (keyRef.current === key) setBinderKey(open ? key : null); });
 
       // TP en groupes : l'entrée n'apparaît que si l'élève en a fait au moins un
-      void fetchStudentTps(fullCode)
+      void fetchStudentTps(key)
         .then((tps) => {
-          if (currentCodeRef.current !== fullCode) return;
-          setTpCode(tps.length > 0 ? fullCode : null);
+          if (keyRef.current !== key) return;
+          setTpKey(tps.length > 0 ? key : null);
           setActiveTp(tps.find((t) => t.status === 'active') ?? null);
         })
         .catch(() => { /* sans la migration 088, pas d'entrée */ });
 
       // Académie
-      try {
-        const { data: rawAcademy } = await supabase.rpc('get_student_academy', { p_code: fullCode });
-        const aData = fromJson<{ error?: string; enabled?: boolean; house?: HouseId | null; test_completed?: boolean; class_id?: string | null } | null>(rawAcademy);
-        if (aData && !aData.error) {
-          setAcademyData({
-            enabled: aData.enabled ?? false,
-            house: aData.house ?? null,
-            test_completed: aData.test_completed ?? false,
-            classId: aData.class_id ?? null,
-          });
-        }
-      } catch { /* ignore */ }
+      const academy = await fetchStudentAcademy(key);
+      if (keyRef.current === key && academy) setAcademyData(academy);
     } catch {
-      setError('Erreur de connexion. Réessaie.');
+      if (keyRef.current === key) setError('Erreur de connexion. Réessaie.');
     }
-    setIsLoading(false);
+    if (keyRef.current === key) setIsLoading(false);
   };
 
   // Pendant que l'onglet Tampons est ouvert : rafraîchir toutes les 30 s et au retour
   // sur l'onglet (un tampon donné en classe apparaît sans recharger la page).
   useEffect(() => {
-    if (current !== 'stamps' || !showStamps || !currentCodeRef.current) return;
+    if (current !== 'stamps' || !showStamps || !keyRef.current) return;
     const refresh = async () => {
-      if (document.visibilityState !== 'visible' || !currentCodeRef.current) return;
-      const { data: sData } = await supabase.rpc('get_student_stamps', { p_code: currentCodeRef.current });
-      const stamps = fromJson<(StampData & { error?: string }) | null>(sData);
-      if (stamps && !stamps.error) setStampData(stamps);
+      const key = keyRef.current;
+      if (document.visibilityState !== 'visible' || !key) return;
+      const stamps = await fetchStudentStamps(key).catch(() => null);
+      if (stamps && keyRef.current === key) setStampData(stamps);
     };
     const interval = setInterval(refresh, 30000);
     document.addEventListener('visibilitychange', refresh);
@@ -368,26 +387,30 @@ export function StudentDashboard() {
   }, [current, showStamps]);
 
   const handleSelectBonus = async (bonusId: string): Promise<boolean> => {
-    if (!stampData?.active_card || !currentCodeRef.current) return false;
+    const key = keyRef.current;
+    if (!stampData?.active_card || !key) return false;
     try {
-      const { error: err } = await supabase.rpc('select_student_bonus', { p_code: currentCodeRef.current, p_bonus_id: bonusId });
-      if (err) throw err;
+      await selectStudentBonus(key, bonusId);
       setBonusSaved(true);
       if (bonusTimerRef.current) clearTimeout(bonusTimerRef.current);
       bonusTimerRef.current = setTimeout(() => setBonusSaved(false), 6000);
-      const { data: sData } = await supabase.rpc('get_student_stamps', { p_code: currentCodeRef.current });
-      if (sData) setStampData(fromJson<StampData>(sData));
+      const stamps = await fetchStudentStamps(key).catch(() => null);
+      if (stamps && keyRef.current === key) setStampData(stamps);
       return true;
     } catch {
       return false;
     }
   };
 
-  const handleLogout = () => {
+  /** Referme l'espace ouvert (tout ce qui est propre à l'élève et au professeur affichés). */
+  const closeSpace = () => {
+    keyRef.current = null;
     setData(null);
+    setStudentKey(null);
+    setSpaces(null);
+    setSpacesToChoose(null);
     setStampData(null);
     setAcademyData(null);
-    setCode(['', '', '', '', '', '']);
     setError(null);
     setView('home');
     setNotesPart('marks');
@@ -396,14 +419,29 @@ export function StudentDashboard() {
     setThemeRights(null);
     setShowMarks(false);
     setMarks([]);
-    setBinderCode(null);
+    setBinderKey(null);
     setBinderOpen(false);
-    setTpCode(null);
+    setTpKey(null);
     setActiveTp(null);
     setTpOpen(false);
     setBonusSaved(false);
-    currentCodeRef.current = '';
+    setIsLoading(false);
+  };
+
+  const handleLogout = () => {
+    closeSpace();
+    setCode(['', '', '', '', '', '']);
     setTimeout(() => inputRefs.current[0]?.focus(), 100);
+  };
+
+  /** « Changer de professeur » : le choix gardé sur l'appareil est oublié, la liste revient. */
+  const switchTeacher = () => {
+    if (!spaces) return;
+    forgetSpace(spaces);
+    const list = spaces;
+    closeSpace();
+    setSpacesToChoose(list);
+    window.scrollTo(0, 0);
   };
 
   /** Change d'entrée : on arrive en haut de la page, sur le premier écran de l'entrée. */
@@ -415,6 +453,26 @@ export function StudentDashboard() {
       window.scrollTo(0, 0);
     });
   };
+
+  // ============================================
+  // CHOIX DU PROFESSEUR (code ouvert chez plusieurs professeurs)
+  // ============================================
+  if (!data && spacesToChoose) {
+    const list = spacesToChoose;
+    const pendingCode = keyRef.current?.code ?? code.join('');
+    return (
+      <div className="el" data-theme={themeAttr}>
+        <StudentDecor theme={theme} />
+        <StudentSpaceChooser
+          spaces={list}
+          busy={isLoading}
+          error={error}
+          onChoose={(studentId) => { void openSpace(pendingCode, { studentId, spaces: list }); }}
+          onBack={handleLogout}
+        />
+      </div>
+    );
+  }
 
   // ============================================
   // SAISIE DU CODE
@@ -577,7 +635,7 @@ export function StudentDashboard() {
           ) : (
             <div style={{ overflow: 'hidden', minHeight: '100vh' }}>
               <AcademyQuiz
-                studentCode={currentCodeRef.current}
+                studentKey={studentKey ?? NO_KEY}
                 onComplete={() => {
                   setAcademyData(prev => prev ? { ...prev, test_completed: true } : prev);
                 }}
@@ -616,7 +674,7 @@ export function StudentDashboard() {
         {current === 'home' && homePart === 'hub' && (
           <StudentHome
             data={data}
-            activeTp={tpCode ? activeTp : null}
+            activeTp={tpKey ? activeTp : null}
             onOpenTp={() => openTp(activeTp ? { id: activeTp.session_id, part: activeTp.deposit_open ? 'photos' : undefined } : undefined)}
             lastGrade={lastGrade}
             stampCount={stampCount}
@@ -625,6 +683,7 @@ export function StudentDashboard() {
             onOpenImplication={() => { setNotesPart('implication'); goTo('notes'); }}
             onOpenStamps={() => goTo('stamps')}
             onLogout={handleLogout}
+            onSwitchTeacher={spaces ? switchTeacher : undefined}
             themeName={studentTheme(theme).name}
             themeCredits={rights.credits}
             onOpenThemes={() => { setHomePart('themes'); window.scrollTo(0, 0); }}
@@ -644,7 +703,7 @@ export function StudentDashboard() {
               </div>
             )}
             {notesShown === 'marks'
-              ? <StudentGrades code={currentCodeRef.current} />
+              ? <StudentGrades studentKey={studentKey ?? NO_KEY} />
               : <StudentImplication data={data} />}
           </>
         )}
@@ -656,7 +715,7 @@ export function StudentDashboard() {
               <h1 className="el-h1">Cours</h1>
             </div>
             <div className="el-tiles">
-              {tpCode && (
+              {tpKey && (
                 <button type="button" className="el-tilebox" onClick={() => openTp()}>
                   <FlaskConical size={24} strokeWidth={1.8} aria-hidden />
                   <span className="el-tilebox__text">
@@ -684,7 +743,7 @@ export function StudentDashboard() {
                 </span>
               </button>
             </div>
-            {showBinder && binderCode && <StudentBinderToc code={binderCode} onOpen={openBinder} />}
+            {showBinder && binderKey && <StudentBinderToc studentKey={binderKey} onOpen={openBinder} />}
           </>
         )}
 
@@ -711,9 +770,9 @@ export function StudentDashboard() {
       <StudentNav active={current} available={available} onChange={goTo} />
 
       {/* Le classeur de la classe, en plein écran par-dessus l'espace élève */}
-      {binderOpen && binderCode && <StudentBinderView binderKey={{ code: binderCode }} onClose={closeBinder} startKey={binderStart} />}
+      {binderOpen && binderKey && <StudentBinderView binderKey={binderKey} onClose={closeBinder} startKey={binderStart} />}
       {/* Les TP en groupes de l'élève, en plein écran */}
-      {tpOpen && tpCode && <StudentTp code={tpCode} className={data.class_name} onClose={closeTp} start={tpStart} />}
+      {tpOpen && tpKey && <StudentTp studentKey={tpKey} className={data.class_name} onClose={closeTp} start={tpStart} />}
     </div>
   );
 }

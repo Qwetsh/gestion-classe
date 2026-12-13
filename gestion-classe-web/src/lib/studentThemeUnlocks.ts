@@ -11,6 +11,7 @@
  */
 import { fromJson } from './dbJson';
 import { supabase } from './supabase';
+import { studentArgs, type StudentKey } from './studentKey';
 import { STUDENT_THEMES, isStudentTheme, type StudentTheme, type StudentThemeId } from './studentThemes';
 
 export interface StudentThemeRights {
@@ -157,8 +158,8 @@ export function themeToApply(rights: StudentThemeRights, local: StudentThemeId, 
 }
 
 /** Les droits de l'élève ; null si le serveur ne répond pas ou ne connaît pas le code. */
-export async function fetchStudentThemeRights(code: string): Promise<StudentThemeRights | null> {
-  const { data, error } = await supabase.rpc('get_student_themes', { p_code: code });
+export async function fetchStudentThemeRights(key: StudentKey): Promise<StudentThemeRights | null> {
+  const { data, error } = await supabase.rpc('get_student_themes', studentArgs(key));
   if (error) return null;
   return parseThemeRights(fromJson<unknown>(data));
 }
@@ -171,16 +172,16 @@ export interface ThemeChange {
 }
 
 /** Garde le thème choisi sur le serveur (le serveur refuse un thème fermé). */
-export async function chooseStudentTheme(code: string, theme: StudentThemeId): Promise<ThemeChange> {
-  const { data, error } = await supabase.rpc('set_student_theme', { p_code: code, p_theme: theme });
+export async function chooseStudentTheme(key: StudentKey, theme: StudentThemeId): Promise<ThemeChange> {
+  const { data, error } = await supabase.rpc('set_student_theme', { ...studentArgs(key), p_theme: theme });
   if (error) return { rights: null, error: 'network' };
   const raw = fromJson<unknown>(data);
   return { rights: parseThemeRights(raw), error: themeRightsError(raw) };
 }
 
 /** Débloque un thème « à gagner » avec un thème restant à choisir, et le prend. */
-export async function unlockStudentTheme(code: string, theme: StudentThemeId): Promise<ThemeChange> {
-  const { data, error } = await supabase.rpc('unlock_student_theme', { p_code: code, p_theme: theme });
+export async function unlockStudentTheme(key: StudentKey, theme: StudentThemeId): Promise<ThemeChange> {
+  const { data, error } = await supabase.rpc('unlock_student_theme', { ...studentArgs(key), p_theme: theme });
   if (error) return { rights: null, error: 'network' };
   const raw = fromJson<unknown>(data);
   return { rights: parseThemeRights(raw), error: themeRightsError(raw) };

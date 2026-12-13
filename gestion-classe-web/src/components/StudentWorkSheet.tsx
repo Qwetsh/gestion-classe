@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { fetchStudentWorkCorrection, type StudentWorkActivity, type StudentWorkView } from '../lib/studentGrades';
+import type { StudentKey } from '../lib/studentKey';
 import {
   ZONE_NAMES,
   checkQ1Cell,
@@ -174,23 +175,23 @@ function QuestionCard({ def, q, work }: { def: ActivityDefinition; q: ActivityQu
 /* ---------- la feuille complète ---------- */
 
 interface Props {
-  code: string;
+  studentKey: StudentKey;
   assessmentId: string;
   assessmentName: string;
   onClose: () => void;
 }
 
-export function StudentWorkSheet({ code, assessmentId, assessmentName, onClose }: Props) {
+export function StudentWorkSheet({ studentKey, assessmentId, assessmentName, onClose }: Props) {
   const [data, setData] = useState<{ activity: StudentWorkActivity; work: StudentWorkView } | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    fetchStudentWorkCorrection(code, assessmentId)
+    fetchStudentWorkCorrection(studentKey, assessmentId)
       .then((r) => { if (alive) setData(r); })
       .catch(() => { if (alive) setError('Impossible de charger ta copie.'); });
     return () => { alive = false; };
-  }, [code, assessmentId]);
+  }, [studentKey, assessmentId]);
 
   // La page derrière ne défile pas pendant la lecture de la copie.
   useEffect(() => {
