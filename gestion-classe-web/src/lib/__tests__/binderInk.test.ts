@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JSONContent } from '@tiptap/core';
-import { CELL_SIZE, HAND_FONT, INK_BLUE, INK_GREEN, INK_RED, RULED_SIZE, fillSheet, fillSummaries, hasInk, hasAnswerZones, modelAnswers, modelDrawings, plainText, summaryTexts, tickCover, withAnswerSheet } from '../binderInk';
+import { CELL_SIZE, HAND_FONT, answeredSheet, isAnswerSheet, tickSuccess, INK_BLUE, INK_GREEN, INK_RED, RULED_SIZE, fillSheet, fillSummaries, hasInk, hasAnswerZones, modelAnswers, modelDrawings, plainText, summaryTexts, tickCover, withAnswerSheet } from '../binderInk';
 
 const text = (t: string, marks?: JSONContent['marks']): JSONContent => ({ type: 'text', text: t, ...(marks ? { marks } : {}) });
 const p = (...content: JSONContent[]): JSONContent => ({ type: 'paragraph', content });
@@ -143,6 +143,32 @@ describe('copie modèle', () => {
     expect(shown.content!.map((n) => n.type)).toEqual(['paragraph', 'paragraph', 'table', 'pageBreak', 'paragraph', 'paragraph']);
     expect(plainText(shown)).toContain('Les côtes s’emboîtent.');
     expect(bare.content).toHaveLength(3); // la fiche d'origine n'est pas modifiée
+  });
+
+  it('copie « Mes réponses » : feuille à part, même si la fiche a une case vide qui n’attend rien', () => {
+    // 4e S4 A2, 13/12/2026 : une ligne « Séance 1 : | Séance 2 : | Séance 3 : | (vide) » sur la fiche
+    const success: JSONContent = { type: 'callout', attrs: { kind: 'libre', title: '✅ J’ai réussi l’activité si je peux :' }, content: [
+      { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [p(text('présenter mon sujet'))] }] },
+    ] };
+    const brief = doc(p(text('Déroulement :')), table(cell(p(text('Séance 1 :'))), blank), success);
+    expect(hasAnswerZones(brief)).toBe(true);
+    const sheetCopy = doc(p(text('Mes réponses — Activité 2')), table(cell(p(hand('Synapses du cerveau')))));
+    expect(isAnswerSheet(sheetCopy)).toBe(true);
+    expect(isAnswerSheet(copy)).toBe(false);
+    expect(isAnswerSheet(doc(p(hand('Mes réponses : 3 900 km'))))).toBe(false); // une réponse écrite n'est pas un titre
+
+    const shown = answeredSheet(brief, sheetCopy);
+    // Rien n'est écrit dans la case vide de la fiche ; la feuille de réponses suit
+    expect(shown.content![1]).toEqual(brief.content![1]);
+    expect(shown.content!.map((n) => n.type)).toEqual(['paragraph', 'table', 'callout', 'pageBreak', 'paragraph', 'table']);
+    expect(JSON.stringify(shown.content![2])).toContain('"checked":true');
+    expect(JSON.stringify(brief)).not.toContain('"checked":true'); // la fiche d'origine n'est pas modifiée
+
+    // Une copie ordinaire écrit toujours dans les zones de la fiche
+    expect(answeredSheet(sheet, copy)).toEqual(fillSheet(sheet, modelAnswers(copy), INK_BLUE, modelDrawings(copy)));
+    // Coches : seules celles de « J'ai réussi »
+    expect(JSON.stringify(tickSuccess(sheet).content![3])).not.toContain('"checked":true');
+    expect(JSON.stringify(tickSuccess(sheet).content![4])).toContain('"checked":true');
   });
 
   it('met à la place d’une image de la fiche l’image tracée de la copie modèle (même blockId)', () => {
