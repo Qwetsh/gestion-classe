@@ -4128,7 +4128,6 @@ export type Database = {
         Args: { p_category_id: string; p_student_id: string }
         Returns: Json
       }
-      can_use_ai_correction: { Args: never; Returns: boolean }
       get_connection_stats: {
         Args: { p_class_id: string }
         Returns: {
@@ -4197,6 +4196,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      my_account_level: { Args: never; Returns: string }
       search_courses: {
         Args: { p_query: string }
         Returns: {
