@@ -20,7 +20,7 @@
  * sa « (correction) » est collée à la suite.
  */
 import type { Board } from './boardsQueries';
-import { groupActivities, isEvaluationTitle, isMethodSheet, naturalCompare, splitVariant } from './courseLibrary';
+import { groupActivities, isEvaluationTitle, isMethodSheet, naturalCompare, splitVariant, variantWord } from './courseLibrary';
 import type { InkLine } from './binderSummary';
 import { activityKeyOf } from './binderInk';
 // La règle des titres est celle du serveur : une seule écriture, lue des deux côtés
@@ -236,9 +236,11 @@ export function buildBinder(boards: Board[], level: string): BinderPage[] {
       // ne sortirait pas. La page reste dans le classeur du professeur.
       const anchor = shown.some((m) => closedByTitle(m.board.title, 'page', 'activity')) ? undefined : (shown.find((m) => m.variant === 'fiche') ?? shown[0])?.board.id;
       for (const { variant, board } of shown) {
-        // La fiche protocole se lit comme une feuille de documents : l'élève la retrouve chez lui
-        pages.push(variant === 'documents' || variant === 'protocole'
-          ? { kind: 'sheet', key: board.id, section: 'sequences', chapter, label: `${short} — ${variant}`, board, role: 'documents', anchor }
+        // La fiche protocole et l'annexe (« (puzzle) ») se lisent comme une feuille de documents :
+        // l'élève les retrouve chez lui. Une annexe n'est pas une deuxième activité : elle ne doit
+        // pas prendre le repère « activite 3 » de sa fiche, sinon le bilan ne va plus à aucune des deux.
+        pages.push(variant === 'documents' || variant === 'protocole' || variant === 'annexe'
+          ? { kind: 'sheet', key: board.id, section: 'sequences', chapter, label: `${short} — ${variant === 'annexe' ? variantWord(board.title) ?? variant : variant}`, board, role: 'documents', anchor }
           : { kind: 'sheet', key: board.id, section: 'sequences', chapter, label: short, board, role: 'activity', heading: group.title, companion: copy, anchor });
       }
     }

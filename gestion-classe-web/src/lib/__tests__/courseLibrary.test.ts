@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Board } from '../boardsQueries';
 import {
   chaptersOfLevel, courseHref, groupActivities, groupLibrary, isEvaluationTitle, isMethodSheet, levelOnTab, naturalCompare, parseOpenTarget,
-  recentBoards, splitShelves, splitVariant, variantLabel, withoutEvaluationPrefix,
+  recentBoards, splitShelves, splitVariant, variantLabel, variantWord, withoutEvaluationPrefix,
 } from '../courseLibrary';
 
 const board = (id: string, title: string, level: string | null, chapter: string | null, updated = '2026-11-01T08:00:00Z'): Board => ({
@@ -91,6 +91,20 @@ describe('splitVariant', () => {
       board('p', 'Activité 3 — Antibiogramme (protocole)', '3e', 'S2'), board('f', 'Activité 3 — Antibiogramme', '3e', 'S2'),
     ]);
     expect(groups[0].members.map((m) => m.variant)).toEqual(['fiche', 'protocole', 'documents', 'correction']);
+  });
+
+  it('lit une annexe à imprimer à part (puzzle, gabarit) et la range après les documents', () => {
+    expect(splitVariant('Activité 3 — Wegener et la dérive des continents (puzzle)')).toEqual({ base: 'Activité 3 — Wegener et la dérive des continents', variant: 'annexe' });
+    expect(splitVariant('Activité 1 — Volcan (Gabarit)').variant).toBe('annexe');
+    expect(splitVariant('Activité 1 — Volcan (annexes)').variant).toBe('annexe');
+    expect(variantWord('Activité 3 — Wegener (Puzzle)')).toBe('puzzle');
+    expect(variantWord('Activité 3 — Wegener')).toBeNull();
+    const groups = groupActivities([
+      board('z', 'Activité 3 — Wegener (puzzle)', '4e', 'S2'), board('c', 'Activité 3 — Wegener (correction)', '4e', 'S2'),
+      board('d', 'Activité 3 — Wegener (documents)', '4e', 'S2'), board('f', 'Activité 3 — Wegener', '4e', 'S2'),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].members.map((m) => m.variant)).toEqual(['fiche', 'documents', 'annexe', 'correction']);
   });
 
   it('lit la correction et les documents à la fin du titre', () => {

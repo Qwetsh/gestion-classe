@@ -92,18 +92,19 @@ export function splitShelves(boards: Board[]): { activities: Board[]; methods: B
 // ---------------------------------------------------------------------------------------------
 
 /** Rôle d'un original dans son activité, lu à la fin de son titre. */
-export type CourseVariant = 'fiche' | 'adaptee' | 'protocole' | 'correction' | 'documents' | 'extraits' | 'copie';
+export type CourseVariant = 'fiche' | 'adaptee' | 'protocole' | 'correction' | 'documents' | 'annexe' | 'extraits' | 'copie';
 
 /**
  * Ordre de la séance : la fiche, sa version adaptée (élèves à PAP : consignes en étapes, amorces ;
  * jamais dans le classeur de la classe), la fiche protocole d'une manipulation (matériel et étapes,
- * plastifiée, laissée sur la paillasse), ses documents, leurs extraits (les mêmes documents découpés en
+ * plastifiée, laissée sur la paillasse), ses documents, une annexe à imprimer à part (« (puzzle) »,
+ * « (gabarit) », « (annexe) » : une feuille de plus, rangée avec les documents), leurs extraits (les mêmes documents découpés en
  * textes et en images à prélever sur le tableau), la copie modèle (les réponses d'un élève, écrites
  * dans la fiche par le classeur virtuel), puis la correction (toujours en dernier).
  */
-export const VARIANT_ORDER: CourseVariant[] = ['fiche', 'adaptee', 'protocole', 'documents', 'extraits', 'copie', 'correction'];
+export const VARIANT_ORDER: CourseVariant[] = ['fiche', 'adaptee', 'protocole', 'documents', 'annexe', 'extraits', 'copie', 'correction'];
 
-export const VARIANT_LABEL: Record<CourseVariant, string> = { fiche: 'Fiche', adaptee: 'Adaptée', protocole: 'Protocole', correction: 'Correction', documents: 'Documents', extraits: 'Extraits', copie: 'Copie modèle' };
+export const VARIANT_LABEL: Record<CourseVariant, string> = { fiche: 'Fiche', adaptee: 'Adaptée', protocole: 'Protocole', correction: 'Correction', documents: 'Documents', annexe: 'Annexe', extraits: 'Extraits', copie: 'Copie modèle' };
 
 /** Intitulé du bouton d'un original : pour une évaluation, la fiche est le « Sujet ». */
 export const variantLabel = (variant: CourseVariant, evaluation = false): string =>
@@ -121,7 +122,13 @@ export function withoutEvaluationPrefix(title: string): string {
 }
 
 /** « Activité 3 — Wegener (correction) » → correction de « Activité 3 — Wegener ». */
-const VARIANT_SUFFIX = /\s*\((correction|corrig[ée]|documents?|extraits?|copie mod[èe]le|adapt[ée]e?|protocoles?)\)\s*$/i;
+const VARIANT_SUFFIX = /\s*\((correction|corrig[ée]|documents?|extraits?|copie mod[èe]le|adapt[ée]e?|protocoles?|puzzles?|gabarits?|annexes?)\)\s*$/i;
+
+/** Mot de la variante tel qu'écrit à la fin du titre, en minuscules (« puzzle »), ou null pour une fiche. */
+export function variantWord(rawTitle: string): string | null {
+  const m = VARIANT_SUFFIX.exec(rawTitle.normalize('NFC'));
+  return m ? m[1].toLocaleLowerCase('fr') : null;
+}
 
 export function splitVariant(rawTitle: string): { base: string; variant: CourseVariant } {
   // Un titre collé depuis un autre logiciel peut écrire ses accents en deux caractères : sans cette
@@ -130,7 +137,7 @@ export function splitVariant(rawTitle: string): { base: string; variant: CourseV
   const m = VARIANT_SUFFIX.exec(title);
   if (!m) return { base: title.trim(), variant: 'fiche' };
   const word = m[1].toLowerCase();
-  return { base: title.slice(0, m.index).trim(), variant: word.startsWith('adapt') ? 'adaptee' : word.startsWith('proto') ? 'protocole' : word.startsWith('doc') ? 'documents' : word.startsWith('extr') ? 'extraits' : word.startsWith('copie') ? 'copie' : 'correction' };
+  return { base: title.slice(0, m.index).trim(), variant: word.startsWith('adapt') ? 'adaptee' : word.startsWith('proto') ? 'protocole' : /^(puzzle|gabarit|annexe)/.test(word) ? 'annexe' : word.startsWith('doc') ? 'documents' : word.startsWith('extr') ? 'extraits' : word.startsWith('copie') ? 'copie' : 'correction' };
 }
 
 export interface ActivityGroup {
