@@ -1,22 +1,24 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { deriveToken, EVAL_TOKEN, evalView, MIN_SECRET_LENGTH, parseLinksRequest, tokenHash, isUuid } from "./logic.ts";
+import { bestScore, deriveToken, EVAL_TOKEN, evalView, knownExercises, MIN_SECRET_LENGTH, parseLinksRequest, parseProgressItems, tokenHash, isUuid } from "./logic.ts";
 import { mobileDoc } from "../version-mobile/rules.ts";
 import { imagePaths, ownedPaths } from "../classeur-eleve/release.ts";
 
 /**
  * QR code personnel de la fiche de correction (PLAN_remediation_qr.md, lot 1).
  *
- * Le QR d'un élève ouvrira (lot 2) la page /e#<jeton> : sa correction et ses priorités de
- * remédiation pour une éval, sans la note, en lecture seule. Le jeton est après le # : il n'est
+ * Le QR d'un élève ouvre (lot 2) la page /e#<jeton> : sa correction et ses priorités de
+ * remédiation pour une éval, sans la note. Seuls s'enregistrent les exercices qu'il termine (fait,
+ * meilleur score), pour son professeur. Le jeton est après le # : il n'est
  * jamais dans une adresse envoyée à un serveur ; le navigateur le transmet ici dans le corps d'un
  * POST. La base n'en garde que l'empreinte (migration 108).
  *
- * Quatre appels (POST, JSON) :
+ * Cinq appels (POST, JSON) :
  *  - { action: "get", token }                         → la page du QR. Trois réponses, toujours en
  *      200 : { state: "expired" } (jeton inconnu, expiré, coupé, éval ou élève supprimé : toutes
  *      identiques), { state: "pending" } (éval pas encore publiée ou corrections retenues),
- *      { state: "open", prenom, evaluation, correction, remediation }. Rien n'est écrit.
+ *      { state: "open", prenom, evaluation, correction, remediation, faits } (faits : les exercices
+ *      que le serveur sait terminés, quand il y a des exercices). Rien n'est écrit.
  *  - { action: "links", assessmentId, studentIds?, days? } (professeur connecté) → les jetons de ses
  *      élèves pour l'export de la fiche : { generation, links: [{ studentId, token, expiresAt }] }.
  *      Réimprimer redonne les mêmes jetons ; l'expiration (60 jours par défaut) est repoussée s'il le
@@ -31,6 +33,10 @@ import { imagePaths, ownedPaths } from "../classeur-eleve/release.ts";
  *      zones d'écriture, ni notes du professeur, ni conseils de notation. Les images sont des
  *      adresses signées de courte durée. Ce chemin est le seul par lequel un QR ouvre une
  *      correction (exception écrite à la règle du 25/11/2026, PLAN_remediation_qr.md § 4.5).
+ *  - { action: "progress", token, items: [{ id, score? }] } → l'élève a terminé ces exercices :
+ *      mêmes verrous que "get", exercices ouverts à l'élève seulement (les autres identifiants sont
+ *      ignorés). Garde le fait et le meilleur score (0 à 1), jamais une réponse (remediation_progress).
+ *      { state: "expired" | "pending" }, ou { state: "open", faits }.
  *
  * Secret EVAL_ELEVE_SECRET (32 caractères au moins) à poser avant le premier déploiement :
  *   npx supabase secrets set EVAL_ELEVE_SECRET=<valeur aléatoire> --project-ref djodkjysovalpufgevrr
@@ -70,11 +76,78 @@ async function currentTeacher(sb: SupabaseClient, req: Request): Promise<string 
   return user.id;
 }
 
+type Link = { assessment_id: string; student_id: string; user_id: string };
+
+/** Le lien de ce jeton (éval, élève, professeur), lu après les verrous de _eval_link_get. */
+async function linkOf(sb: SupabaseClient, hash: string): Promise<Link | null> {
+  const link = must(await sb
+    .from("assessment_student_links")
+    .select("assessment_id, student_id, user_id")
+    .eq("token_hash", hash)
+    .maybeSingle()) as Record<string, unknown> | null;
+  if (!link || !isUuid(link.assessment_id) || !isUuid(link.student_id) || !isUuid(link.user_id)) return null;
+  return { assessment_id: link.assessment_id, student_id: link.student_id, user_id: link.user_id };
+}
+
+/** Les exercices terminés de l'élève pour cette éval, avec leur meilleur score. */
+async function doneOf(sb: SupabaseClient, link: Link): Promise<Map<string, number | null>> {
+  const rows = must(await sb
+    .from("remediation_progress")
+    .select("exercise_id, best_score")
+    .eq("assessment_id", link.assessment_id)
+    .eq("student_id", link.student_id)
+    .eq("user_id", link.user_id)
+    .eq("done", true)) as { exercise_id: string; best_score: number | string | null }[] | null;
+  const done = new Map<string, number | null>();
+  for (const r of rows ?? []) done.set(r.exercise_id, r.best_score === null ? null : Number(r.best_score));
+  return done;
+}
+
 async function getView(sb: SupabaseClient, token: unknown): Promise<Response> {
   // Mal formé : même réponse qu'un jeton inconnu, sans même interroger la base
   if (typeof token !== "string" || !EVAL_TOKEN.test(token)) return json({ state: "expired" });
-  const raw = must(await sb.rpc("_eval_link_get", { p_token_hash: await tokenHash(token) }));
-  return json(evalView(raw));
+  const hash = await tokenHash(token);
+  const view = evalView(must(await sb.rpc("_eval_link_get", { p_token_hash: hash })));
+  if (view.state !== "open" || !view.remediation) return json(view);
+  const link = await linkOf(sb, hash);
+  if (!link) return json({ state: "expired" });
+  const known = knownExercises(view.remediation);
+  const faits = [...(await doneOf(sb, link)).keys()].filter((id) => known.has(id));
+  return json({ ...view, faits });
+}
+
+async function recordProgress(sb: SupabaseClient, token: unknown, rawItems: unknown): Promise<Response> {
+  if (typeof token !== "string" || !EVAL_TOKEN.test(token)) return json({ state: "expired" });
+  const hash = await tokenHash(token);
+  // Les verrous de l'éval, comme la page : rien ne s'enregistre derrière une page fermée
+  const view = evalView(must(await sb.rpc("_eval_link_get", { p_token_hash: hash })));
+  if (view.state !== "open") return json({ state: view.state });
+  if (!view.remediation) return json({ error: "bad_request" }, 400);
+  const items = parseProgressItems(rawItems, knownExercises(view.remediation));
+  if (!items) return json({ error: "bad_request" }, 400);
+  const link = await linkOf(sb, hash);
+  if (!link) return json({ state: "expired" });
+
+  const done = await doneOf(sb, link);
+  if (items.length > 0) {
+    const now = new Date().toISOString();
+    must(await sb.from("remediation_progress").upsert(
+      items.map((it) => ({
+        assessment_id: link.assessment_id,
+        student_id: link.student_id,
+        user_id: link.user_id,
+        exercise_id: it.id,
+        done: true,
+        // Le meilleur score ne baisse jamais
+        best_score: done.has(it.id) ? bestScore(done.get(it.id)!, it.score) : it.score,
+        updated_at: now,
+      })),
+      { onConflict: "assessment_id,student_id,exercise_id" },
+    ));
+    for (const it of items) done.set(it.id, done.has(it.id) ? bestScore(done.get(it.id)!, it.score) : it.score);
+  }
+  const known = knownExercises(view.remediation);
+  return json({ state: "open", faits: [...done.keys()].filter((id) => known.has(id)) });
 }
 
 const BUCKET = "board-assets";
@@ -199,6 +272,8 @@ serve(async (req: Request) => {
         return await getView(sb, body.token);
       case "correction":
         return await getCorrection(sb, body.token);
+      case "progress":
+        return await recordProgress(sb, body.token, body.items);
       case "links":
       case "revoke": {
         const userId = await currentTeacher(sb, req);

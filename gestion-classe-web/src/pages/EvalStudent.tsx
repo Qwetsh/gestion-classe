@@ -5,16 +5,18 @@
  * de l'appel à la fonction serveur eval-eleve, qui vérifie les verrous de l'éval à chaque fois et
  * ne rend jamais la note (elle est sur la feuille, et derrière le code de l'élève dans /eleve).
  *
- * Lecture seule : « Tes priorités » (trois soucis au plus) puis « Tous les exercices ». Ce que
- * l'élève a fait reste dans son téléphone. « Ma correction » (lot 5) : le cours de correction de
- * l'éval au format téléphone, chargé quand l'élève ouvre la rubrique.
+ * « Tes priorités » (trois soucis au plus) puis « Tous les exercices ». Ce que l'élève a fait est
+ * gardé dans son téléphone, et chaque exercice terminé part au serveur (fait, meilleur score) pour
+ * le professeur ; ce qui n'a pas pu partir repart à la visite suivante. « Ma correction » (lot 5) :
+ * le cours de correction de l'éval au format téléphone, chargé quand l'élève ouvre la rubrique.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EvalExercise } from '../components/eval-eleve/EvalExercise';
 import { EvalCorrectionCard } from '../components/eval-eleve/EvalCorrectionCard';
 import { setSeededUrlsOnly } from '../lib/boardMedia';
 import {
-  EvalPageError, fetchEvalCorrection, fetchEvalView, isPageExercise, loadProgress, paperOnly, progressKey, recordDone, saveProgress, sections, souciIntro, souciProgress, tokenFromHash,
+  EvalPageError, fetchEvalCorrection, fetchEvalView, isPageExercise, loadProgress, mergeServerDone, paperOnly, progressKey, recordDone, saveProgress, sections,
+  sendEvalProgress, souciIntro, souciProgress, tokenFromHash, unsentItems,
   type EvalCorrection, type EvalView, type OpenView, type Progress, type PublicSouci,
 } from '../lib/evalPage';
 import '../styles/eval-eleve.css';
@@ -34,6 +36,10 @@ export function EvalStudent() {
   const [loaded, setLoaded] = useState<Loaded>({ kind: 'loading' });
   const [key, setKey] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress>({});
+  /** Des exercices faits n'ont pas pu partir au serveur (pas de réseau) : ils repartiront. */
+  const [unsent, setUnsent] = useState(false);
+  /** L'envoi est possible : page ouverte, avec des exercices. */
+  const canSend = useRef(false);
 
   // L'adresse porte le jeton : ni indexation, ni adresse transmise à un site ouvert depuis la page
   useEffect(() => {
@@ -69,13 +75,39 @@ export function EvalStudent() {
     return () => { cancelled = true; };
   }, [token]);
 
+  const send = useCallback((items: { id: string; score?: number }[]) => {
+    if (!token || !canSend.current || items.length === 0) return;
+    sendEvalProgress(token, items).then(
+      (faits) => {
+        // Page refermée entre-temps (lien coupé, corrections retenues) : plus rien à envoyer
+        if (faits === null) canSend.current = false;
+        setUnsent(false);
+      },
+      () => setUnsent(true),
+    );
+  }, [token]);
+
+  // Page ouverte : ce que le serveur sait fait rejoint le téléphone, ce que le téléphone a de plus part
+  const view = loaded.kind === 'view' ? loaded.view : null;
+  useEffect(() => {
+    if (!view || view.state !== 'open' || !view.remediation || !key) return;
+    canSend.current = true;
+    const faits = view.faits ?? [];
+    const merged = mergeServerDone(loadProgress(key), faits);
+    saveProgress(key, merged);
+    setProgress(merged);
+    const known = new Set(view.remediation.soucis.flatMap((s) => s.exercices.map((e) => e.id)));
+    send(unsentItems(merged, new Set(faits), known));
+  }, [view, key, send]);
+
   const markDone = useCallback((id: string, score?: number) => {
     setProgress((before) => {
       const next = recordDone(before, id, score);
       if (key) saveProgress(key, next);
       return next;
     });
-  }, [key]);
+    send([score === undefined ? { id } : { id, score }]);
+  }, [key, send]);
 
   return (
     <div className="ee">
@@ -104,17 +136,19 @@ export function EvalStudent() {
           </p>
         )}
         {loaded.kind === 'view' && loaded.view.state === 'open' && (
-          <OpenPage view={loaded.view} progress={progress} onDone={markDone} loadCorrection={token ? loadCorrection : undefined} />
+          <OpenPage view={loaded.view} progress={progress} onDone={markDone} unsent={unsent} loadCorrection={token ? loadCorrection : undefined} />
         )}
       </div>
     </div>
   );
 }
 
-export function OpenPage({ view, progress, onDone, loadCorrection }: {
+export function OpenPage({ view, progress, onDone, unsent = false, loadCorrection }: {
   view: OpenView;
   progress: Progress;
   onDone: (id: string, score?: number) => void;
+  /** Des exercices faits n'ont pas encore pu partir au serveur. */
+  unsent?: boolean;
   /** Lecture de la correction (lot 5) ; absente, la rubrique « Ma correction » n'apparaît pas. */
   loadCorrection?: () => Promise<EvalCorrection>;
 }) {
@@ -150,8 +184,17 @@ export function OpenPage({ view, progress, onDone, loadCorrection }: {
         </>
       )}
 
+      {unsent && (
+        <p className="ee__message" role="status">
+          <strong>Pas de connexion.</strong>
+          Tes exercices terminés n’ont pas encore été envoyés à ton professeur. Ils le seront à ta prochaine visite.
+        </p>
+      )}
       <a className="ee__link" href={STUDENT_SPACE}>Voir ma note et mon détail</a>
-      <p className="ee__note">Ta note est sur ta feuille et dans ton espace élève (avec ton code). Ce que tu fais ici reste dans ton téléphone.</p>
+      <p className="ee__note">
+        Ta note est sur ta feuille et dans ton espace élève (avec ton code).
+        {view.remediation ? ' Ton professeur voit les exercices que tu termines ici, pas tes réponses.' : ''}
+      </p>
     </>
   );
 }

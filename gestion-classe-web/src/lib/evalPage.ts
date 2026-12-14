@@ -4,8 +4,11 @@
  *
  *  - Le jeton est après le # : il n'est jamais dans une adresse envoyée à un serveur. Il part dans le
  *    corps d'un POST vers la fonction serveur eval-eleve, qui ne rend ni la note ni le détail.
- *  - Lecture seule : rien n'est écrit en base. Ce que l'élève a fait reste dans son téléphone
- *    (localStorage), rangé sous une empreinte du jeton, jamais sous le jeton lui-même.
+ *  - Ce que l'élève a fait est gardé dans son téléphone (localStorage), rangé sous une empreinte du
+ *    jeton, jamais sous le jeton lui-même. Les exercices terminés partent aussi au serveur (appel
+ *    "progress" : fait et meilleur score, jamais une réponse), pour le professeur (bonus
+ *    d'entraînement). Ce qui n'a pas pu partir (pas de réseau, exercices faits avant ce changement)
+ *    repart à la visite suivante.
  *  - Lot 5 : la correction (le cours de correction de l'éval, au format téléphone) est lue à part,
  *    quand l'élève l'ouvre, par l'appel "correction" de la même fonction, derrière les mêmes verrous.
  *  - Lot 2 : quatre types d'exercices se font dans la page (qcm, vrai_faux, ordre, modele) ; les
@@ -14,7 +17,7 @@
 import { supabase } from './supabase';
 import { seedSignedUrls } from './boardMedia';
 import type { CourseDoc } from './course/courseDoc';
-import { EVAL_TOKEN, parseEvalView, type EvalView, type PublicExercise, type PublicSouci } from '../../../supabase/functions/eval-eleve/logic';
+import { EVAL_TOKEN, MAX_PROGRESS_ITEMS, parseEvalView, type EvalView, type PublicExercise, type PublicSouci } from '../../../supabase/functions/eval-eleve/logic';
 
 export { EVAL_TOKEN, type EvalView, type PublicExercise, type PublicSouci };
 
@@ -249,4 +252,44 @@ export function saveProgress(key: string, progress: Progress): void {
   } catch {
     // Stockage plein ou interdit (navigation privée) : la page marche quand même, sans mémoire
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ce que l'élève a fait, envoyé au serveur
+// ---------------------------------------------------------------------------------------------
+
+const EXERCISE_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+
+/** Ajoute à la progression du téléphone les exercices que le serveur sait faits (autre téléphone). */
+export function mergeServerDone(progress: Progress, faits: readonly string[]): Progress {
+  const missing = faits.filter((id) => !progress[id]);
+  if (missing.length === 0) return progress;
+  const next = { ...progress };
+  for (const id of missing) next[id] = { done: true };
+  return next;
+}
+
+/**
+ * Les exercices faits dans le téléphone que le serveur ne connaît pas encore (au plus un envoi),
+ * parmi ceux de la page (`known` : un exercice retiré de la définition depuis ne repart pas).
+ */
+export function unsentItems(progress: Progress, faits: ReadonlySet<string>, known: ReadonlySet<string>): { id: string; score?: number }[] {
+  return Object.entries(progress)
+    .filter(([id]) => !faits.has(id) && known.has(id))
+    .slice(0, MAX_PROGRESS_ITEMS)
+    .map(([id, p]) => (p.best === undefined ? { id } : { id, score: p.best }));
+}
+
+/**
+ * Envoie des exercices terminés. Rend la liste de ce que le serveur sait fait, ou null si la page
+ * n'est plus ouverte (lien coupé, corrections retenues) : il n'y a alors plus rien à envoyer.
+ */
+export async function sendEvalProgress(token: string, items: readonly { id: string; score?: number }[]): Promise<string[] | null> {
+  const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'progress', token, items } });
+  if (error) {
+    const status = (error as { context?: { status?: number } }).context?.status;
+    throw new EvalPageError(status ? 'server' : 'network');
+  }
+  if (!isObject(data) || data.state !== 'open' || !Array.isArray(data.faits)) return null;
+  return data.faits.filter((id): id is string => typeof id === 'string' && EXERCISE_ID.test(id));
 }

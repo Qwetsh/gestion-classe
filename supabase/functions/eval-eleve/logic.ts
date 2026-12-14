@@ -207,6 +207,8 @@ export type EvalView =
       evaluation: { nom: string; date: string | null };
       correction: boolean;
       remediation: null | { priorites: string[]; trie: boolean; soucis: PublicSouci[] };
+      /** Exercices que le serveur sait faits par l'élève (rendus par "get" quand il y a des exercices). */
+      faits?: string[];
     };
 
 const EXPIRED: EvalView = { state: 'expired' };
@@ -272,5 +274,56 @@ export function parseEvalView(raw: unknown): EvalView {
     evaluation: { nom: str(evaluation.nom) ?? '', date: str(evaluation.date) ?? null },
     correction: raw.correction === true,
     remediation,
+    ...(Array.isArray(raw.faits) ? { faits: knownDone(raw.faits, remediation) } : {}),
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Exercices faits, envoyés par la page
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * La page envoie les exercices que l'élève termine (« progress »). Le serveur n'en garde que le fait
+ * et le meilleur score (0 à 1, absent pour un modèle) : jamais de réponse. Ce qui est enregistré sert
+ * au professeur (qui a fait l'effort, bonus d'entraînement) ; le QR étant personnel, le jeton suffit
+ * à savoir de quel élève il s'agit.
+ */
+export interface ProgressItem { id: string; score: number | null }
+/** Au plus 100 exercices par envoi (la page renvoie d'un coup ce qui n'était pas encore parti). */
+export const MAX_PROGRESS_ITEMS = 100;
+
+/** Meilleur des deux scores ; un exercice sans score (modèle) n'en reçoit pas. */
+export const bestScore = (a: number | null, b: number | null): number | null => (a === null ? b : b === null ? a : Math.max(a, b));
+
+/** Les identifiants des exercices que l'élève voit sur sa page. */
+export function knownExercises(remediation: Extract<EvalView, { state: 'open' }>['remediation']): Set<string> {
+  const ids = new Set<string>();
+  for (const s of remediation?.soucis ?? []) for (const e of s.exercices) ids.add(e.id);
+  return ids;
+}
+
+/** Les exercices faits d'une liste, réduits à ceux de la page, sans doublon. */
+function knownDone(raw: unknown[], remediation: Extract<EvalView, { state: 'open' }>['remediation']): string[] {
+  const known = knownExercises(remediation);
+  return [...new Set(raw.filter((id): id is string => typeof id === 'string' && known.has(id)))];
+}
+
+/**
+ * Les exercices faits envoyés par la page, réduits à ceux de sa définition (`known`) : un
+ * identifiant inconnu est ignoré (définition changée depuis), un envoi mal formé est refusé (null).
+ */
+export function parseProgressItems(raw: unknown, known: ReadonlySet<string>): ProgressItem[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_PROGRESS_ITEMS) return null;
+  const out = new Map<string, number | null>();
+  for (const item of raw) {
+    if (!isRecord(item) || typeof item.id !== 'string' || !EXERCISE_ID.test(item.id)) return null;
+    let score: number | null = null;
+    if (item.score !== undefined && item.score !== null) {
+      if (typeof item.score !== 'number' || !Number.isFinite(item.score) || item.score < 0 || item.score > 1) return null;
+      score = item.score;
+    }
+    if (!known.has(item.id)) continue;
+    out.set(item.id, out.has(item.id) ? bestScore(out.get(item.id)!, score) : score);
+  }
+  return [...out].map(([id, score]) => ({ id, score }));
 }
