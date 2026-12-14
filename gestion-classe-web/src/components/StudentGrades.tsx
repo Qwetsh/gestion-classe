@@ -144,6 +144,11 @@ export function StudentGrades({ studentKey }: { studentKey: StudentKey }) {
                 {a.counts_in_average && a.only_if_raises_average && (
                   <span className="el-chip el-chip--pos" style={{ alignSelf: 'flex-start', whiteSpace: 'normal' }}>Compte seulement si elle monte ta moyenne</span>
                 )}
+                {hasGrade && (a.training_bonus ?? 0) > 0 && (
+                  <span className="el-chip el-chip--pos" style={{ alignSelf: 'flex-start', whiteSpace: 'normal' }}>
+                    +{formatGrade(a.training_bonus!)} pour tes exercices d’entraînement{a.counts_in_average ? ', ajouté dans ta moyenne' : ''}
+                  </span>
+                )}
               </div>
               {hasGrade ? (
                 <div className="el-grade">
