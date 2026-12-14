@@ -44,6 +44,11 @@ export interface StudentAssessment {
    * le corrigé et la copie corrigée viendront plus tard. Absent avant la migration.
    */
   corrections_withheld?: boolean;
+  /**
+   * Bonus d'entraînement (migration 112) : points gagnés en faisant les exercices de la page du QR,
+   * ajoutés à la note pour la moyenne (20 au plus). Rendu avec la note validée. Absent avant la migration.
+   */
+  training_bonus?: number | null;
 }
 
 export interface StudentGradesResult {

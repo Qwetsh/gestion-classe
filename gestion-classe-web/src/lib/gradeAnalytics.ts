@@ -11,6 +11,7 @@
 
 import { supabase } from './supabase';
 import { fetchAllPages, type PageResult } from './paging';
+import { bonusPoints, fetchSavedBonuses } from './trainingBonus';
 import {
   describeGrades,
   effectiveGrade,
@@ -50,6 +51,8 @@ export interface AnalyticsGrade {
   /** Déjà ramenée sur 20 à la saisie (`saveGrade`). */
   grade: number | null;
   status: GradeStatus;
+  /** Bonus d'entraînement (migration 112) : compte dans la moyenne de l'élève, pas dans les statistiques de l'éval. */
+  bonus?: number | null;
 }
 
 export interface GradeAnalyticsData {
@@ -136,7 +139,7 @@ export async function fetchGradeAnalytics(
   // Filtré côté client sur l'ensemble des évals retenues : une liste de plusieurs
   // centaines d'UUID dans un `in(...)` produit une URL que le serveur peut refuser.
   const keep = new Set(assessments.map((a) => a.id));
-  const rawGrades = await fetchAllPages<{
+  const [rawGrades, bonuses] = await Promise.all([fetchAllPages<{
     assessment_id: string; student_id: string; grade: number | string | null; status: GradeStatus;
   }>(async (from, to) => {
     const r = await supabase
@@ -147,7 +150,7 @@ export async function fetchGradeAnalytics(
     return r as unknown as PageResult<{
       assessment_id: string; student_id: string; grade: number | string | null; status: GradeStatus;
     }>;
-  });
+  }), fetchSavedBonuses({ userId })]);
 
   const grades: AnalyticsGrade[] = rawGrades
     .filter((g) => keep.has(g.assessment_id))
@@ -156,6 +159,7 @@ export async function fetchGradeAnalytics(
       studentId: g.student_id,
       grade: toNumber(g.grade),
       status: g.status ?? 'noted',
+      bonus: bonusPoints(bonuses, g.assessment_id, g.student_id),
     }));
 
   return { assessments, grades };
@@ -276,6 +280,7 @@ function computeStudentAverages(
       rows.map((r) => ({
         entry: entryOf(r.grade),
         assessment: { coefficient: r.assessment.coefficient, countsInAverage: r.assessment.countsInAverage, onlyIfRaises: r.assessment.onlyIfRaises },
+        bonus: r.grade.bonus,
       })),
     );
 

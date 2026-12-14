@@ -6,7 +6,7 @@ import { classTone } from '../lib/classColors';
 import { ACCOMMODATION_DEFS, type AccommodationKey } from '../lib/accommodations';
 import { formatGrade, STATUS_LABEL } from '../lib/gradeStats';
 import { getCardTier, type StudentStampDetail } from '../lib/rewardsQueries';
-import type { StudentGradeReport } from '../lib/evaluationQueries';
+import type { StudentGradeReport } from '../lib/studentGradeReport';
 import type { ConnectionStat } from '../lib/connectionQueries';
 import { buildPhotoUrl } from '../lib/security';
 import { engagementInfo, weeklyBuckets } from '../lib/engagement';
@@ -517,6 +517,7 @@ export function StudentDetailModal({
                   if (severalPeriods && a.period) sub.push(`T${a.period}`);
                   if (group) sub.push(/^groupe/i.test(group.group_name) ? group.group_name : `Groupe ${group.group_name}`);
                   if (grade?.grade_raw != null && bareme !== 20) sub.push(`${formatGrade(Number(grade.grade_raw))}/${bareme}`);
+                  if (value !== null && line.bonus) sub.push(`+${formatGrade(line.bonus)} entraînement (dans la moyenne)`);
                   if (!a.counts_in_average) sub.push('hors moyenne');
                   else if (a.only_if_raises_average) sub.push('si elle monte la moyenne');
                   return (

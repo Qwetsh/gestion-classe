@@ -3761,6 +3761,55 @@ export type Database = {
         }
         Relationships: []
       }
+      training_bonuses: {
+        Row: {
+          assessment_id: string
+          points: number
+          source: string
+          student_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assessment_id: string
+          points: number
+          source: string
+          student_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assessment_id?: string
+          points?: number
+          source?: string
+          student_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_bonuses_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "pending_makeups"
+            referencedColumns: ["assessment_id"]
+          },
+          {
+            foreignKeyName: "training_bonuses_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "written_assessments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_bonuses_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trimester_boundaries: {
         Row: {
           id: string

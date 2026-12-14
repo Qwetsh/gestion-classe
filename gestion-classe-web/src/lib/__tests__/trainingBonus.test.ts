@@ -25,7 +25,9 @@ vi.mock('../supabase', () => {
   return { supabase: { from: query } };
 });
 
-import { BONUS_MAX, fetchTrainingBonuses, trainingBonus } from '../trainingBonus';
+import {
+  BONUS_MAX, bonusCellText, fetchBonusColumns, fetchSavedBonuses, fetchTrainingBonuses, parseBonusCell, trainingBonus,
+} from '../trainingBonus';
 import { publicDefinition } from '../../../../supabase/functions/eval-eleve/logic';
 
 const exemple: unknown = JSON.parse(readFileSync(new URL('./fixtures/remediation-exemple.json', import.meta.url), 'utf8'));
@@ -103,5 +105,34 @@ describe('bonus des élèves d’une éval, lus en base', () => {
   it('sans exercices de remédiation pour l’éval : rien', async () => {
     server.tables.remediation_sets = [];
     expect((await fetchTrainingBonuses({ id: A, series_id: null })).size).toBe(0);
+  });
+});
+
+describe('carnet : la colonne « Bonus entraînement »', () => {
+  it('lit ce que tape le professeur', () => {
+    expect(parseBonusCell('')).toBeNull();
+    expect(parseBonusCell('  ')).toBeNull();
+    expect(parseBonusCell('1,5')).toBe(1.5);
+    expect(parseBonusCell('+1.5')).toBe(1.5);
+    expect(parseBonusCell('0')).toBe(0);
+    expect(parseBonusCell('20')).toBe(20);
+    for (const bad of ['-1', '21', 'abc', '1,5,2', '1/2']) expect(parseBonusCell(bad), bad).toBeUndefined();
+  });
+
+  it('affiche « +1,5 », « 0 » ou rien', () => {
+    expect(bonusCellText({ points: 1.5, source: 'auto' })).toBe('+1,5');
+    expect(bonusCellText({ points: 0, source: 'manuel' })).toBe('0');
+    expect(bonusCellText(undefined)).toBe('');
+  });
+
+  it('une colonne pour les évals qui ont des exercices (elles-mêmes ou leur série) ou déjà un bonus', async () => {
+    server.tables.remediation_sets = [{ assessment_id: 'ev-1', series_id: null }, { assessment_id: null, series_id: 'serie-2' }];
+    server.tables.training_bonuses = [{ assessment_id: 'ev-4', student_id: 'el-1', points: '1.00', source: 'manuel' }];
+    const saved = await fetchSavedBonuses({ assessmentIds: ['ev-1', 'ev-2', 'ev-3', 'ev-4'] });
+    expect(saved.get('ev-4|el-1')).toEqual({ points: 1, source: 'manuel' });
+    const cols = await fetchBonusColumns([
+      { id: 'ev-1', series_id: null }, { id: 'ev-2', series_id: 'serie-2' }, { id: 'ev-3', series_id: 'serie-3' }, { id: 'ev-4', series_id: null },
+    ], saved);
+    expect([...cols].sort()).toEqual(['ev-1', 'ev-2', 'ev-4']);
   });
 });

@@ -139,6 +139,19 @@ export function effectiveGrade(entry: GradeEntry): number | null {
   }
 }
 
+/**
+ * La note retenue pour la moyenne de l'élève, bonus d'entraînement compris (migration 112, demande
+ * de Thomas du 14/12/2026) : le bonus s'ajoute à une note saisie, 20 au plus. Il ne remplace pas
+ * une note absente et ne compte pas pour une absence, une dispense ou un non-rendu. Les
+ * statistiques de l'évaluation (moyenne de classe, médiane…) restent calculées sans lui.
+ */
+export function gradeWithBonus(entry: GradeEntry, bonus?: number | null): number | null {
+  const value = effectiveGrade(entry);
+  const extra = toNumber(bonus ?? null);
+  if (value === null || entry.status !== 'noted' || extra === null || extra <= 0) return value;
+  return Math.min(20, value + extra);
+}
+
 /** Les valeurs retenues pour le calcul, triées — base de tous les indicateurs. */
 function sortedValues(entries: readonly GradeEntry[]): number[] {
   const values: number[] = [];
@@ -266,16 +279,20 @@ export function weightedAverage(items: readonly WeightedValue[]): number | null 
  * déjà obtenue. C'est la plus haute moyenne possible, quel que soit l'ordre des évaluations.
  * Un élève qui n'a encore aucune autre note garde sa meilleure note de ce genre.
  *
- * @param rows - les notes de l'élève, chacune accompagnée du poids de son évaluation.
+ * Le bonus d'entraînement (migration 112) s'ajoute à la note de l'évaluation, 20 au plus : voir
+ * `gradeWithBonus`.
+ *
+ * @param rows - les notes de l'élève, chacune accompagnée du poids de son évaluation et de son
+ *   bonus d'entraînement éventuel.
  */
 export function studentAverage(
-  rows: readonly { entry: GradeEntry; assessment: AssessmentWeight }[],
+  rows: readonly { entry: GradeEntry; assessment: AssessmentWeight; bonus?: number | null }[],
 ): number | null {
   const items: WeightedValue[] = [];
   const optional: WeightedValue[] = [];
-  for (const { entry, assessment } of rows) {
+  for (const { entry, assessment, bonus } of rows) {
     if (!assessment.countsInAverage) continue;
-    const value = effectiveGrade(entry);
+    const value = gradeWithBonus(entry, bonus);
     if (value === null) continue;
     const item = { value, coefficient: toNumber(assessment.coefficient) ?? 0 };
     if (assessment.onlyIfRaises) optional.push(item);

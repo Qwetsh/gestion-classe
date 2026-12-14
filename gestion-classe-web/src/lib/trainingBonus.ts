@@ -14,16 +14,20 @@
  *  - Un élève sans liste de priorités (rattrapage, copie corrigée hors Correcteur) n'a pas de bonus
  *    calculé.
  *
+ * La règle est dans eval-eleve/logic.ts (finishedPriorities, trainingPoints) : la fonction serveur
+ * s'en sert pour écrire le bonus (training_bonuses, source 'auto') à chaque exercice terminé, et le
+ * carnet pour le recalculer quand le professeur efface sa propre valeur.
  * Les exercices faits viennent de `remediation_progress`, écrite par la fonction serveur eval-eleve
  * (appel "progress" de la page du QR) ; le professeur la lit avec ses droits.
  */
 import { supabase } from './supabase';
-import { priorities, publicDefinition, type PublicDefinition } from '../../../supabase/functions/eval-eleve/logic';
+import {
+  finishedPriorities, priorities, publicDefinition, trainingPoints, type PublicDefinition,
+} from '../../../supabase/functions/eval-eleve/logic';
 import { definitionFor, fetchRemediationSets } from './correctionQr';
-import { isPageExercise } from './evalPage';
+import { fetchAllPages, type PageResult } from './paging';
 
-export const BONUS_PER_PRIORITY = 0.5;
-export const BONUS_MAX = 1.5;
+export { BONUS_MAX, BONUS_PER_PRIORITY } from '../../../supabase/functions/eval-eleve/logic';
 
 export interface TrainingBonus {
   /** Priorités de l'élève, dans l'ordre (clés des soucis). */
@@ -39,17 +43,13 @@ export interface TrainingBonus {
 /** Bonus d'un élève, d'après la définition qui s'applique à lui, sa liste de priorités et ses exercices faits. */
 export function trainingBonus(def: PublicDefinition, assigned: readonly string[] | null, done: ReadonlySet<string>): TrainingBonus {
   const { priorites } = priorities(def, assigned);
-  const byKey = new Map(def.soucis.map((s) => [s.cle, s]));
-  const terminees = priorites.filter((k) => {
-    const page = byKey.get(k)?.exercices.filter(isPageExercise) ?? [];
-    return page.length > 0 && page.every((e) => done.has(e.id));
-  });
+  const terminees = finishedPriorities(def.soucis, priorites, done);
   const known = new Set(def.soucis.flatMap((s) => s.exercices.map((e) => e.id)));
   return {
     priorites,
     terminees,
     exercices: [...done].filter((id) => known.has(id)).length,
-    points: Math.min(BONUS_MAX, terminees.length * BONUS_PER_PRIORITY),
+    points: trainingPoints(terminees.length),
   };
 }
 
@@ -100,4 +100,120 @@ export async function fetchTrainingBonuses(assessment: { id: string; series_id: 
     out.set(a.student_id, trainingBonus(def, a.soucis, done.get(a.student_id) ?? new Set()));
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bonus enregistrés (training_bonuses, migration 112), pour les moyennes
+// ---------------------------------------------------------------------------------------------
+
+/** Clé `${assessment_id}|${student_id}`, comme les notes du carnet et de l'export. */
+export const bonusKey = (assessmentId: string, studentId: string): string => `${assessmentId}|${studentId}`;
+
+/** Bonus enregistré d'une cellule : points et origine. */
+export interface SavedBonus { points: number; source: 'auto' | 'manuel' }
+export type SavedBonuses = Map<string, SavedBonus>;
+
+type BonusFilter = { userId: string } | { studentId: string } | { assessmentIds: readonly string[] };
+
+/**
+ * Les bonus enregistrés, par cellule (`bonusKey`) : de tout le compte, d'un élève ou de quelques
+ * évals. Lus avec les droits du professeur (il ne voit que les siens) et page par page.
+ */
+export async function fetchSavedBonuses(filter: BonusFilter): Promise<SavedBonuses> {
+  if ('assessmentIds' in filter && filter.assessmentIds.length === 0) return new Map();
+  type Row = { assessment_id: string; student_id: string; points: number | string; source: string };
+  const rows = await fetchAllPages<Row>(async (from, to) => {
+    let q = supabase.from('training_bonuses').select('assessment_id, student_id, points, source');
+    if ('userId' in filter) q = q.eq('user_id', filter.userId);
+    else if ('studentId' in filter) q = q.eq('student_id', filter.studentId);
+    else q = q.in('assessment_id', [...filter.assessmentIds]);
+    const r = await q.order('assessment_id').order('student_id').range(from, to);
+    return r as unknown as PageResult<Row>;
+  });
+  const out: SavedBonuses = new Map();
+  for (const r of rows) {
+    const points = Number(r.points);
+    if (!Number.isFinite(points)) continue;
+    out.set(bonusKey(r.assessment_id, r.student_id), { points, source: r.source === 'manuel' ? 'manuel' : 'auto' });
+  }
+  return out;
+}
+
+/** Les points seuls, pour `studentAverage`. */
+export const bonusPoints = (saved: SavedBonuses, assessmentId: string, studentId: string): number | null =>
+  saved.get(bonusKey(assessmentId, studentId))?.points ?? null;
+
+// ---------------------------------------------------------------------------------------------
+// Carnet : la colonne « Bonus entraînement »
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Les évals du carnet qui reçoivent une colonne de bonus : celles qui ont des exercices de
+ * remédiation (définition de l'éval ou de sa série) ou déjà un bonus enregistré.
+ */
+export async function fetchBonusColumns(
+  assessments: readonly { id: string; series_id: string | null }[],
+  saved: SavedBonuses,
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (assessments.length === 0) return out;
+  const ids = assessments.map((a) => a.id);
+  const series = [...new Set(assessments.map((a) => a.series_id).filter((s): s is string => !!s))];
+  const owner = [`assessment_id.in.(${ids.join(',')})`, ...(series.length ? [`series_id.in.(${series.join(',')})`] : [])].join(',');
+  const res = await supabase.from('remediation_sets').select('assessment_id, series_id').or(owner);
+  if (res.error) throw res.error;
+  const withSet = new Set((res.data ?? []).flatMap((r) => [r.assessment_id, r.series_id]).filter((v): v is string => !!v));
+  const withSaved = new Set([...saved.keys()].map((k) => k.split('|')[0]));
+  for (const a of assessments) {
+    if (withSet.has(a.id) || (a.series_id && withSet.has(a.series_id)) || withSaved.has(a.id)) out.add(a.id);
+  }
+  return out;
+}
+
+/**
+ * Ce que le professeur tape dans une case de bonus : vide (revenir au calcul), ou des points de 0
+ * à 20 (« 1,5 », « +1.5 »). `undefined` : saisie refusée.
+ */
+export function parseBonusCell(text: string): number | null | undefined {
+  const t = text.trim().replace(/^\+/, '').replace(',', '.');
+  if (t === '') return null;
+  if (!/^\d+(\.\d+)?$/.test(t)) return undefined;
+  const n = Math.round(Number(t) * 100) / 100;
+  return n >= 0 && n <= 20 ? n : undefined;
+}
+
+/** Affichage d'un bonus dans sa case : « +1,5 », « 0 » ; rien sans bonus. */
+export const bonusCellText = (b: SavedBonus | undefined): string =>
+  !b ? '' : b.points > 0 ? `+${String(b.points).replace('.', ',')}` : '0';
+
+/** Le professeur fixe le bonus à la main : la fonction serveur n'y touche plus. */
+export async function saveManualBonus(userId: string, assessmentId: string, studentId: string, points: number): Promise<SavedBonus> {
+  const { error } = await supabase.from('training_bonuses').upsert({
+    assessment_id: assessmentId, student_id: studentId, user_id: userId, points, source: 'manuel', updated_at: new Date().toISOString(),
+  }, { onConflict: 'assessment_id,student_id' });
+  if (error) throw error;
+  return { points, source: 'manuel' };
+}
+
+/**
+ * Case vidée : retour au calcul automatique. Le bonus est recalculé d'après les exercices faits ;
+ * nul, la ligne est supprimée. Rend le bonus enregistré, ou `undefined` s'il n'y en a plus.
+ */
+export async function resetBonus(
+  userId: string,
+  assessment: { id: string; series_id: string | null },
+  studentId: string,
+): Promise<SavedBonus | undefined> {
+  const points = (await fetchTrainingBonuses(assessment)).get(studentId)?.points ?? 0;
+  if (points <= 0) {
+    const { error } = await supabase.from('training_bonuses').delete()
+      .eq('assessment_id', assessment.id).eq('student_id', studentId).eq('user_id', userId);
+    if (error) throw error;
+    return undefined;
+  }
+  const { error } = await supabase.from('training_bonuses').upsert({
+    assessment_id: assessment.id, student_id: studentId, user_id: userId, points, source: 'auto', updated_at: new Date().toISOString(),
+  }, { onConflict: 'assessment_id,student_id' });
+  if (error) throw error;
+  return { points, source: 'auto' };
 }

@@ -7,7 +7,8 @@ import { Layout } from '../components/Layout';
 import { generateAnalysisReport, prepareReportData, generateYearEndReport, prepareYearEndReportData } from '../lib/generateReport';
 import { generateBulletinContext, downloadBulletinContext, getOralLabel } from '../lib/generateBulletinContext';
 import { fetchStudentStampDetail, getCardTier, type StudentStampDetail } from '../lib/rewardsQueries';
-import { fetchStudentGradeReport, fetchCurrentPeriod, type StudentGradeReport } from '../lib/evaluationQueries';
+import { fetchCurrentPeriod } from '../lib/evaluationQueries';
+import { fetchStudentGradeReport, type StudentGradeReport } from '../lib/studentGradeReport';
 import { fetchTeacherEvents } from '../lib/eventsQueries';
 import { fetchConnectionStats, fetchStudentConnections, type ConnectionStat } from '../lib/connectionQueries';
 import { transferStudent, describeTransfer } from '../lib/studentTransferQueries';
@@ -32,7 +33,6 @@ export type { StudentGrade };
 
 // Seuil de malus a partir duquel un eleve est signale dans le filtre "A suivre"
 const MALUS_ALERT_THRESHOLD = 5;
-
 
 export interface GroupSessionGrade {
   session_id: string;

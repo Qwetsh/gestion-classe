@@ -47,6 +47,7 @@ function averageOf(rows: StudentAssessment[], period: number | null): number | n
       .map((a) => ({
         entry: { studentId: 'me', grade: a.grade, status: a.status as GradeStatus },
         assessment: { coefficient: Number(a.coefficient) || 0, countsInAverage: a.counts_in_average, onlyIfRaises: !!a.only_if_raises_average },
+        bonus: a.training_bonus,
       })),
   );
 }
@@ -142,6 +143,11 @@ export function StudentGrades({ studentKey }: { studentKey: StudentKey }) {
                 {!a.counts_in_average && <span className="el-chip el-chip--plain" style={{ alignSelf: 'flex-start' }}>Ne compte pas dans la moyenne</span>}
                 {a.counts_in_average && a.only_if_raises_average && (
                   <span className="el-chip el-chip--pos" style={{ alignSelf: 'flex-start', whiteSpace: 'normal' }}>Compte seulement si elle monte ta moyenne</span>
+                )}
+                {hasGrade && (a.training_bonus ?? 0) > 0 && (
+                  <span className="el-chip el-chip--pos" style={{ alignSelf: 'flex-start', whiteSpace: 'normal' }}>
+                    +{formatGrade(a.training_bonus!)} pour tes exercices d’entraînement{a.counts_in_average ? ', ajouté dans ta moyenne' : ''}
+                  </span>
                 )}
               </div>
               {hasGrade ? (
