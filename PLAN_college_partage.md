@@ -112,7 +112,7 @@ Vérifié quand : essais en transaction annulée ; un site hébergé essayé ave
 
 ### Lot D — Resserrer les règles du collège
 
-Migration 112.
+Migration 114 (prévue 112, renumérotée : 112 et 113 pris entre-temps par le bonus d'entraînement).
 
 1. **Liste et import des élèves d'une classe du collège : seulement si j'y ai rattaché une de mes classes** (non supprimée). Fini la vue sur tout le collège.
 2. **Aménagements** : selon la précision attendue (§ 7, point 3). Soit chacun saisit les siens (rien n'est recopié à l'import), soit une saisie commune à tous les professeurs de l'élève. Dans ce second cas, il faut les porter par l'identité, pas par la ligne de chaque professeur, et les propager comme le pseudo, seulement entre membres actifs d'un collège vérifié. Ce cas demande sa propre migration et ses propres essais.
@@ -123,6 +123,8 @@ Migration 112.
 7. **Année** : bascule à l'heure de Paris ; de juillet à septembre, la page montre les deux années et demande laquelle. Au 1er août, la page propose de rattacher les classes de la nouvelle année ; rien n'est rattaché automatiquement. Les codes suivent l'élève d'une année à l'autre.
 
 Vérifié quand : essais en transaction annulée, cas par cas.
+
+Fait en base (migration 114, appliquée le 14/12/2026). Reporté au lot F, faute de page où l'afficher : l'avertissement avant de modifier un pseudo partagé, le choix entre deux années de juillet à septembre (la base fournit `school_years_on_offer()`), la liste imprimable des nouveaux codes (la base les garde dans `student_code_changes`), l'avis à l'administrateur promu (`promoted_at`, `dismiss_school_promotion()`) et l'avertissement avant de supprimer un collège qui a des demandes en attente (`remove_school_member` refuse sans `p_force`).
 
 ### Lot E — Mobile minimum (avant toute ouverture)
 
@@ -176,7 +178,7 @@ Un écran de rapprochement ne sera fait que si d'autres collèges en ont besoin.
 
 1. **Comptes complets** : toutes les fonctions, mais ni les élèves des autres ni l'outil Dev. D'accord « pour l'instant ». Fonctions réservées : correction par Claude et MP4 ; liste à compléter plus tard. Comptes à inscrire : celui de Thomas et celui de sa compagne (confirmé dans la conversation le 13/12/2026 ; l'adresse n'entre jamais dans le dépôt).
 2. **Un professeur n'ouvre pas l'espace d'un élève chez un collègue** : décidé. Lot B, point 4 : un compte enseignant connecté n'ouvre par le code que ses propres élèves.
-3. **Aménagements** : réponse « saisie pour tous », à préciser (une saisie commune à tous les professeurs de l'élève, ou chacun saisit les siens ?). Lot D, point 2 en attente.
+3. **Aménagements** : copiés à la récupération de l'élève, ensuite chacun gère les siens (précisé le 13/12/2026). Une modification chez un professeur n'arrive pas chez les autres.
 4. **Collèges vérifiés par Thomas** avant toute récupération d'élèves : décidé (lot D, point 5).
 5. **Doublons** : deux collègues du collège de Thomas ont un compte. L'une n'a pas encore d'élèves. L'autre a 112 pseudos en commun avec Thomas : c'est la paire du lot G. La compagne de Thomas n'est pas dans ce collège. Les 17 pseudos communs entre deux autres comptes ne concernent pas ce collège ; on ne rapproche rien là sans l'accord des intéressés.
 
