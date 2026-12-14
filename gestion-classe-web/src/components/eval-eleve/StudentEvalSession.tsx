@@ -4,6 +4,7 @@
  * chemin serveur et derrière les mêmes verrous que le QR. Rien n'est gardé dans le téléphone.
  */
 import { useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft } from 'lucide-react';
 import { EvalSessionView } from './EvalSession';
 import { useEvalSession } from './useEvalSession';
@@ -28,7 +29,8 @@ export function StudentEvalSession({ studentKey, assessmentId, onClose }: {
     return () => { setSeededUrlsOnly(false); document.body.style.overflow = before; };
   }, []);
 
-  return (
+  // Posée sur la page entière : dans l'espace élève, elle passerait sous la barre de navigation
+  return createPortal(
     <div className="ee ee--overlay" role="dialog" aria-modal="true" aria-label="Ma correction et mes exercices">
       <div className="ee__col">
         <button type="button" className="ee__back" onClick={onClose}>
@@ -36,6 +38,7 @@ export function StudentEvalSession({ studentKey, assessmentId, onClose }: {
         </button>
         <EvalSessionView session={session} standalone={false} />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

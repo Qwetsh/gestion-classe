@@ -45,7 +45,8 @@ const shortDate = (iso: string): string => new Date(iso).toLocaleDateString('fr-
 
 /** « Mes exercices · 1/3 » : le bouton d'une séance, avec l'avancement des priorités s'il y en a. */
 function sessionLabel(s: EvalSession): string {
-  if (s.priorites === 0) return s.correction ? 'Ma correction et mes exercices' : 'Mes exercices';
+  // Sans priorités : la correction seule, ou des exercices sans tri (le serveur ne distingue pas)
+  if (s.priorites === 0) return s.correction ? 'Ma correction' : 'Mes exercices';
   return `Mes exercices · ${s.terminees}/${s.priorites}`;
 }
 

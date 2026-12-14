@@ -123,8 +123,8 @@
 .ee-sum__bonus { font-size: 13px; font-weight: 700; color: var(--pos, #15803d); background: var(--pos-soft, #eaf6ee); padding: 3px 10px; border-radius: 999px; }
 
 .ee-ring { flex: none; position: relative; width: 40px; height: 40px; display: grid; place-items: center; }
-.ee-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-.ee-ring circle { fill: none; stroke-width: 3.5; }
+.ee-ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ee-ring > svg circle { fill: none; stroke-width: 3.5; }
 .ee-ring__track { stroke: var(--border, #e6e6e9); }
 .ee-ring__bar { stroke: var(--indigo, #4f46e5); stroke-linecap: round; }
 .ee-ring__text { position: relative; font-size: 11px; font-weight: 700; color: var(--text-muted, #52525b); display: grid; place-items: center; }

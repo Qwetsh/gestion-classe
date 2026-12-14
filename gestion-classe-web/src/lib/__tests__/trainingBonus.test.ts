@@ -8,13 +8,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * (1 modèle), « plus-loin » (1 exercice, pour l'élève sans souci).
  */
 
-const server = vi.hoisted(() => ({ tables: {} as Record<string, unknown[]>, ranges: [] as [number, number][] }));
+const server = vi.hoisted(() => ({
+  tables: {} as Record<string, unknown[]>,
+  ranges: [] as [number, number][],
+  /** Écritures reçues : la table, les valeurs et les filtres posés après `update`. */
+  updates: [] as { table: string; values: unknown; filters: Record<string, unknown> }[],
+}));
 vi.mock('../supabase', () => {
   // Constructeur de requête : chaque méthode se renvoie elle-même, `await` rend la table simulée
   const query = (table: string) => {
     const q: Record<string, unknown> = {};
     let range: [number, number] | null = null;
-    for (const m of ['select', 'eq', 'in', 'or', 'order']) q[m] = () => q;
+    let update: { table: string; values: unknown; filters: Record<string, unknown> } | null = null;
+    for (const m of ['select', 'in', 'or', 'order']) q[m] = () => q;
+    q.eq = (column: string, value: unknown) => { if (update) update.filters[column] = value; return q; };
+    q.update = (values: unknown) => { update = { table, values, filters: {} }; server.updates.push(update); return q; };
+    q.maybeSingle = () => Promise.resolve({ data: (server.tables[table] ?? [])[0] ?? null, error: null });
     q.range = (from: number, to: number) => { range = [from, to]; server.ranges.push(range); return q; };
     q.then = (resolve: (v: unknown) => unknown) => {
       const rows = server.tables[table] ?? [];
@@ -26,7 +35,8 @@ vi.mock('../supabase', () => {
 });
 
 import {
-  BONUS_MAX, bonusCellText, fetchBonusColumns, fetchSavedBonuses, fetchTrainingBonuses, parseBonusCell, trainingBonus,
+  BONUS_MAX, bonusCellText, fetchBonusColumns, fetchBonusUntil, fetchSavedBonuses, fetchTrainingBonuses, parseBonusCell, saveBonusUntil,
+  trainingBonus,
 } from '../trainingBonus';
 import { publicDefinition, succeededExercises } from '../../../../supabase/functions/eval-eleve/logic';
 
@@ -158,5 +168,30 @@ describe('carnet : la colonne « Bonus entraînement »', () => {
       { id: 'ev-1', series_id: null }, { id: 'ev-2', series_id: 'serie-2' }, { id: 'ev-3', series_id: 'serie-3' }, { id: 'ev-4', series_id: null },
     ], saved);
     expect([...cols].sort()).toEqual(['ev-1', 'ev-2', 'ev-4']);
+  });
+});
+
+describe('date limite du bonus d’une éval', () => {
+  beforeEach(() => { server.tables = {}; server.updates = []; });
+
+  it('lit la date posée par le professeur, ou rien', async () => {
+    server.tables.written_assessments = [{ training_bonus_until: '2027-01-14' }];
+    expect(await fetchBonusUntil('eval-1')).toBe('2027-01-14');
+    server.tables.written_assessments = [{ training_bonus_until: null }];
+    expect(await fetchBonusUntil('eval-1')).toBeNull();
+  });
+
+  it('n’écrit que sur l’éval du professeur ; retirer la date écrit null', async () => {
+    await saveBonusUntil('prof-1', 'eval-1', '2027-01-14');
+    await saveBonusUntil('prof-1', 'eval-1', null);
+    expect(server.updates).toEqual([
+      { table: 'written_assessments', values: { training_bonus_until: '2027-01-14' }, filters: { id: 'eval-1', user_id: 'prof-1' } },
+      { table: 'written_assessments', values: { training_bonus_until: null }, filters: { id: 'eval-1', user_id: 'prof-1' } },
+    ]);
+  });
+
+  it('refuse une date mal écrite, sans rien écrire', async () => {
+    await expect(saveBonusUntil('prof-1', 'eval-1', '14/01/2027')).rejects.toThrow('Date invalide');
+    expect(server.updates).toEqual([]);
   });
 });
