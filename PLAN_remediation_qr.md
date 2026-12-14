@@ -114,8 +114,9 @@ Aucune fonction ni table existante n'est modifiée au premier lot. Migration `10
 2. `remediation_sets` : `id`, `user_id`, `series_id` ou `assessment_id` (contrainte : un seul des deux ; la définition d'une éval l'emporte sur celle de sa série), `subject_version`, `definition` jsonb (`v: 1`), `open_to_students`.
 3. `remediation_assignments` : `user_id`, `assessment_id`, `student_id`, `soucis` (liste ordonnée, 3 au plus), `source` (`claude`, `regle`, `prof`), `updated_at`. Hors de `details` : un renvoi de notes ne l'efface pas, et son envoi ne touche pas la validation.
 4. `remediation_progress` : `assessment_id`, `student_id`, `user_id` (le professeur de l'éval, comme le demande le § 7), `exercise_id`, `done`, `best_score` (de 0 à 1), `updated_at`. Écrite seulement par la fonction serveur : depuis la page du QR (jeton, depuis le 14/12/2026), plus tard par le chemin du code élève. Pas de réponse, pas d'historique horaire.
-5. Réutilisation de `written_assessments.library_correction_board_id` (095). Pas de nouvelle colonne.
-6. Évals et élèves supprimés (`is_deleted`) : le lien ne répond plus.
+5. `training_bonuses` (migration 112, 14/12/2026) : `assessment_id`, `student_id`, `user_id`, `points` (0 à 20), `source` (`auto` : écrit par `eval-eleve` à chaque exercice terminé ; `manuel` : changé par le professeur dans le carnet, la fonction serveur n'y touche plus), `updated_at`. Bonus d'entraînement : 0,5 par priorité dont tous les exercices de la page sont faits, 1,5 au plus ; s'ajoute à la note dans les moyennes (20 au plus), jamais dans les statistiques de l'éval. `get_student_grades` le rend avec la note validée.
+6. Réutilisation de `written_assessments.library_correction_board_id` (095). Pas de nouvelle colonne.
+7. Évals et élèves supprimés (`is_deleted`) : le lien ne répond plus.
 
 Fonction SQL neuve `_assessment_release(assessment, élève)` : rend quatre booléens (listée, note visible, corrections visibles, détail visible ; les deux du milieu ne s'emboîtent pas), avec la même logique que `get_student_grades` (093), `get_student_work_correction` (064) et `student-doc`. Un test compare les deux sur des cas fixes. Comme aujourd'hui, un élève qui a changé de classe perd l'accès : comportement gardé, écrit dans la doc.
 
