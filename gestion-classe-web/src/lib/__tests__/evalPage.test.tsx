@@ -54,10 +54,35 @@ describe('lecture par la fonction serveur', () => {
     await expect(fetchEvalView(TOKEN)).rejects.toBeInstanceOf(EvalPageError);
   });
 
+  it('lit ce que rend vraiment la fonction serveur : nom de l’éval, priorités et exercices', async () => {
+    const serveur = evalView(rawOpen(['absorption']));
+    invoke.mockResolvedValue({ data: JSON.parse(JSON.stringify(serveur)), error: null });
+    const view = await fetchEvalView(TOKEN);
+    expect(view).toEqual(serveur);
+    if (view.state !== 'open') throw new Error('page fermée');
+    expect(view.evaluation.nom).toBe('Évaluation d’essai');
+    expect(view.remediation?.priorites).toEqual(['absorption']);
+    expect(view.remediation?.soucis.length).toBeGreaterThan(0);
+    expect(view.remediation?.soucis.some((s) => s.exercices.length > 0)).toBe(true);
+  });
+
   it('ne garde jamais la note, même si la réponse la contenait', async () => {
-    invoke.mockResolvedValue({ data: rawOpen(['absorption']), error: null });
+    const serveur = evalView(rawOpen(['absorption']));
+    invoke.mockResolvedValue({ data: { ...serveur, grade: 13.5, details: [{ q: 'Q1' }], comment: 'Revoir les organes' }, error: null });
     const view = await fetchEvalView(TOKEN);
     expect(JSON.stringify(view)).not.toMatch(/grade|details|comment|13\.5|Revoir/);
+  });
+
+  it('ignore une priorité inconnue et un exercice mal formé venus du serveur', async () => {
+    const serveur = evalView(rawOpen(['absorption']));
+    if (serveur.state !== 'open' || !serveur.remediation) throw new Error('exemple sans remédiation');
+    const [premier, ...autres] = serveur.remediation.soucis;
+    const abime = { ...premier, exercices: [...premier.exercices, { id: 'x-1', type: 'qcm', consigne: 'sans choix' }] };
+    invoke.mockResolvedValue({ data: { ...serveur, remediation: { ...serveur.remediation, priorites: ['inconnu', 'absorption'], soucis: [abime, ...autres] } }, error: null });
+    const view = await fetchEvalView(TOKEN);
+    if (view.state !== 'open') throw new Error('page fermée');
+    expect(view.remediation?.priorites).toEqual(['absorption']);
+    expect(view.remediation?.soucis[0].exercices).toEqual(premier.exercices);
   });
 });
 
