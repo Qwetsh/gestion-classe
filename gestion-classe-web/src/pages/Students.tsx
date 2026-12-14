@@ -34,7 +34,6 @@ export type { StudentGrade };
 // Seuil de malus a partir duquel un eleve est signale dans le filtre "A suivre"
 const MALUS_ALERT_THRESHOLD = 5;
 
-
 export interface GroupSessionGrade {
   session_id: string;
   session_name: string;

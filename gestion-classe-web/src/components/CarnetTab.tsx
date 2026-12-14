@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ASSESSMENT_KIND_LABEL,
@@ -35,6 +35,8 @@ import {
   type CellMark,
 } from '../lib/carnetView';
 import { ColumnHeader } from './carnet/ColumnHeader';
+import { BonusCell, BonusHeader, useTrainingBonuses } from './carnet/BonusColumn';
+import { bonusPoints } from '../lib/trainingBonus';
 import { KindIcon } from './KindIcon';
 import { fetchClassProductions, linkActivityToClass, type ActivityRow } from '../lib/productionsQueries';
 import { cellToCorrect, firstToCorrect, productionColumns, type ProductionColumn } from '../lib/carnetProductions';
@@ -262,6 +264,8 @@ export function CarnetTab({ userId, account, onError }: {
 
   /** Les colonnes affichées : les évals du trimestre, moins celles écartées par les filtres. */
   const visible = useMemo(() => filterAssessments(assessments, filters), [assessments, filters]);
+  // Bonus d'entraînement (migration 112) : une colonne après chaque éval qui a des exercices de remédiation.
+  const bonus = useTrainingBonuses(userId, assessments, onError);
   const filtered = isFiltered(filters);
   const labels = useMemo(() => columnLabels(visible), [visible]);
   /** Ligne d'infos allégée (densité) : la date seulement si le nom ne la porte pas déjà, puis le
@@ -547,10 +551,11 @@ export function CarnetTab({ userId, account, onError }: {
               status: (row?.status ?? 'noted') as GradeStatus,
             },
             assessment: { coefficient: Number(a.coefficient) || 0, countsInAverage: a.counts_in_average, onlyIfRaises: !!a.only_if_raises_average },
+            bonus: bonusPoints(bonus.saved, a.id, studentId),
           };
         }),
       ),
-    [visible, grades],
+    [visible, grades, bonus.saved],
   );
 
   /** Moyenne de classe : moyenne des moyennes d'élèves qui en ont une. */
@@ -792,7 +797,8 @@ export function CarnetTab({ userId, account, onError }: {
                   const label = displayLabels.get(a.id);
                   if (!label) return null;
                   return (
-                    <th key={a.id} title={ASSESSMENT_KIND_LABEL[a.kind]} style={{ ...th, ...colSep, minWidth: 112, maxWidth: 168, textAlign: 'left', verticalAlign: 'top', fontWeight: 400 }}>
+                    <Fragment key={a.id}>
+                    <th title={ASSESSMENT_KIND_LABEL[a.kind]} style={{ ...th, ...colSep, minWidth: 112, maxWidth: 168, textAlign: 'left', verticalAlign: 'top', fontWeight: 400 }}>
                       <ColumnHeader
                         assessment={a}
                         label={label}
@@ -816,6 +822,8 @@ export function CarnetTab({ userId, account, onError }: {
                         onError={onError}
                       />
                     </th>
+                    {bonus.columns.has(a.id) && <BonusHeader assessment={a} style={th} />}
+                    </Fragment>
                   );
                 })}
                 {pendingColumns.map((c) => {
@@ -888,7 +896,8 @@ export function CarnetTab({ userId, account, onError }: {
                       // Note sous 40 % du barème (notes stockées sur 20) : en rouge, pour repérer qui décroche.
                       const low = draft === undefined && !!row && row.status === 'noted' && row.grade != null && Number(row.grade) < 8;
                       return (
-                        <td key={a.id} className={`gc-cell${todo ? ' gc-cell--todo' : ''}`} style={{ ...td, ...colSep, padding: 0, position: 'relative' }}>
+                        <Fragment key={a.id}>
+                        <td className={`gc-cell${todo ? ' gc-cell--todo' : ''}`} style={{ ...td, ...colSep, padding: 0, position: 'relative' }}>
                           <input
                             ref={(el) => {
                               if (el) inputsRef.current.set(key, el);
@@ -961,6 +970,10 @@ export function CarnetTab({ userId, account, onError }: {
                             </span>
                           )}
                         </td>
+                        {bonus.columns.has(a.id) && (
+                          <BonusCell assessment={a} student={s} bonus={bonus.saved.get(key)} onSave={bonus.save} style={td} />
+                        )}
+                        </Fragment>
                       );
                     })}
                     {pendingColumns.map((c) => {
@@ -1008,9 +1021,10 @@ export function CarnetTab({ userId, account, onError }: {
               <tr>
                 <td style={{ ...tdFoot, ...stickyCol, background: 'var(--bg-alt)', textAlign: 'left' }}>Moyenne classe</td>
                 {visible.map((a) => (
-                  <td key={a.id} style={{ ...tdFoot, ...colSep }}>
-                    {formatGrade(columnStats.get(a.id)?.mean ?? null)}
-                  </td>
+                  <Fragment key={a.id}>
+                    <td style={{ ...tdFoot, ...colSep }}>{formatGrade(columnStats.get(a.id)?.mean ?? null)}</td>
+                    {bonus.columns.has(a.id) && <td style={tdFoot} />}
+                  </Fragment>
                 ))}
                 {pendingColumns.map((c) => <td key={`prod-${c.activity.id}`} style={{ ...tdFoot, ...colSep }}>—</td>)}
                 {prefs.showAverage && <td style={{ ...tdFoot, ...avgCol, textAlign: 'right' }}>{formatGrade(classAverage)}</td>}
@@ -1018,9 +1032,10 @@ export function CarnetTab({ userId, account, onError }: {
               <tr>
                 <td style={{ ...tdFoot, ...stickyCol, background: 'var(--bg-alt)', textAlign: 'left', fontWeight: 400 }}>Médiane</td>
                 {visible.map((a) => (
-                  <td key={a.id} style={{ ...tdFoot, ...colSep, fontWeight: 400 }}>
-                    {formatGrade(columnStats.get(a.id)?.median ?? null)}
-                  </td>
+                  <Fragment key={a.id}>
+                    <td style={{ ...tdFoot, ...colSep, fontWeight: 400 }}>{formatGrade(columnStats.get(a.id)?.median ?? null)}</td>
+                    {bonus.columns.has(a.id) && <td style={tdFoot} />}
+                  </Fragment>
                 ))}
                 {pendingColumns.map((c) => <td key={`prod-${c.activity.id}`} style={{ ...tdFoot, ...colSep, fontWeight: 400 }}>—</td>)}
                 {prefs.showAverage && <td style={{ ...tdFoot, ...avgCol }} />}
@@ -1034,9 +1049,12 @@ export function CarnetTab({ userId, account, onError }: {
                     const o = overviews[a.id];
                     const counted = hasCopies(a) && o && !neverScanned(o);
                     return (
-                      <td key={a.id} style={{ ...tdFoot, ...colSep, fontWeight: 400, color: counted && o.missing > 0 ? 'var(--warn)' : undefined }}>
-                        {counted ? o.missing : '—'}
-                      </td>
+                      <Fragment key={a.id}>
+                        <td style={{ ...tdFoot, ...colSep, fontWeight: 400, color: counted && o.missing > 0 ? 'var(--warn)' : undefined }}>
+                          {counted ? o.missing : '—'}
+                        </td>
+                        {bonus.columns.has(a.id) && <td style={tdFoot} />}
+                      </Fragment>
                     );
                   })}
                   {pendingColumns.map((c) => <td key={`prod-${c.activity.id}`} style={{ ...tdFoot, ...colSep, fontWeight: 400 }}>—</td>)}
