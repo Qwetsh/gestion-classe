@@ -6,10 +6,14 @@
  *    corps d'un POST vers la fonction serveur eval-eleve, qui ne rend ni la note ni le détail.
  *  - Lecture seule : rien n'est écrit en base. Ce que l'élève a fait reste dans son téléphone
  *    (localStorage), rangé sous une empreinte du jeton, jamais sous le jeton lui-même.
+ *  - Lot 5 : la correction (le cours de correction de l'éval, au format téléphone) est lue à part,
+ *    quand l'élève l'ouvre, par l'appel "correction" de la même fonction, derrière les mêmes verrous.
  *  - Lot 2 : quatre types d'exercices se font dans la page (qcm, vrai_faux, ordre, modele) ; les
  *    autres (trous, tri, construire) viendront au lot 4 et restent pour l'instant sur le livret papier.
  */
 import { supabase } from './supabase';
+import { seedSignedUrls } from './boardMedia';
+import type { CourseDoc } from './course/courseDoc';
 import { EVAL_TOKEN, parseEvalView, type EvalView, type PublicExercise, type PublicSouci } from '../../../supabase/functions/eval-eleve/logic';
 
 export { EVAL_TOKEN, type EvalView, type PublicExercise, type PublicSouci };
@@ -47,6 +51,45 @@ export async function fetchEvalView(token: string): Promise<EvalView> {
     throw new EvalPageError(status ? 'server' : 'network');
   }
   return parseEvalView(data);
+}
+
+/** La correction d'une éval, telle que la page peut l'afficher. */
+export type EvalCorrection =
+  | { state: 'expired' }
+  | { state: 'pending' }
+  | { state: 'open'; correction: null | { title: string; doc: CourseDoc; images: Record<string, string> } };
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Relit la réponse de l'appel "correction" : un document de cours (version, contenu) et les adresses
+ * signées de ses images (https seulement). Tout ce qui n'est pas attendu devient « plus valable »,
+ * comme pour la page.
+ */
+export function parseEvalCorrection(raw: unknown): EvalCorrection {
+  if (!isObject(raw)) return { state: 'expired' };
+  if (raw.state === 'pending') return { state: 'pending' };
+  if (raw.state !== 'open') return { state: 'expired' };
+  const c = raw.correction;
+  if (!isObject(c) || !isObject(c.doc) || typeof c.doc.version !== 'number' || !isObject(c.doc.content)) return { state: 'open', correction: null };
+  const images: Record<string, string> = {};
+  if (isObject(c.images)) {
+    for (const [path, url] of Object.entries(c.images)) if (typeof url === 'string' && url.startsWith('https://')) images[path] = url;
+  }
+  const doc = { version: c.doc.version, content: c.doc.content, ...(isObject(c.doc.settings) ? { settings: c.doc.settings } : {}) } as unknown as CourseDoc;
+  return { state: 'open', correction: { title: typeof c.title === 'string' ? c.title : '', doc, images } };
+}
+
+/** La correction de l'éval de ce jeton, à l'instant ; les adresses de ses images sont posées là où le rendu des cours les cherche. */
+export async function fetchEvalCorrection(token: string): Promise<EvalCorrection> {
+  const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'correction', token } });
+  if (error) {
+    const status = (error as { context?: { status?: number } }).context?.status;
+    throw new EvalPageError(status ? 'server' : 'network');
+  }
+  const result = parseEvalCorrection(data);
+  if (result.state === 'open' && result.correction) seedSignedUrls(result.correction.images);
+  return result;
 }
 
 // ---------------------------------------------------------------------------------------------

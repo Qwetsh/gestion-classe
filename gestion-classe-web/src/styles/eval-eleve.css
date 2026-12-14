@@ -112,3 +112,7 @@
 .ee-check input { width: 22px; height: 22px; flex: none; margin-top: 1px; }
 
 .ee-paper { font-size: 13px; color: var(--text-muted, #52525b); margin: 0; }
+
+/* « Ma correction » (lot 5) : le document prend toute la largeur de la carte */
+.ee-corr__body { padding: 0 8px 12px; }
+.ee-corr__body > .ee__note, .ee-corr__body > .ee__message { margin: 0 6px; }
