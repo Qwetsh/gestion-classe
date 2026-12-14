@@ -14,6 +14,7 @@ import { ClassChip, Icon } from '../components/design-system';
 import { fetchAcademyConfig, toggleAcademyModule } from '../lib/academyQueries';
 import { fetchStudentTabs, saveStudentTabs, applyStudentTabsToAll } from '../lib/studentTabsQueries';
 import { transferStudent, describeTransfer } from '../lib/studentTransferQueries';
+import { fetchClassPseudos, skipPseudosAlreadyInClass } from '../lib/classImportDedup';
 import { GroupSplitter } from '../components/class-groups/GroupSplitter';
 import { ClassThemesSetting } from '../components/classes/ClassThemesSetting';
 import { FoldHeading } from '../components/classes/FoldHeading';
@@ -654,7 +655,11 @@ export function Classes() {
   };
 
   // Prépare l'aperçu de reconnaissance : rapproche les pseudos importés des élèves détachés.
-  const prepareImportPreview = async (classId: string, pseudos: string[]) => {
+  const prepareImportPreview = async (classId: string, allPseudos: string[]) => {
+    // Élèves déjà dans la classe (récupérés chez un collègue, import précédent) : pas recréés.
+    const { toImport: pseudos, alreadyThere } = skipPseudosAlreadyInClass(allPseudos, await fetchClassPseudos(classId));
+    if (alreadyThere > 0) toast(`${alreadyThere} élève(s) déjà dans la classe : non recréé(s).`, 'info');
+    if (pseudos.length === 0) return;
     const { data: detached } = await supabase
       .from('students')
       .select('id, pseudo')
@@ -672,10 +677,8 @@ export function Classes() {
     const elsewhereByPseudo = new Map<string, { id: string; classId: string; className: string }[]>();
     (elsewhere || []).forEach((st) => {
       const cls = st.classes as unknown as { name: string } | { name: string }[] | null;
-      const className = Array.isArray(cls) ? cls[0]?.name : cls?.name;
-      const l = elsewhereByPseudo.get(st.pseudo) || [];
-      l.push({ id: st.id, classId: st.class_id as string, className: className ?? '?' });
-      elsewhereByPseudo.set(st.pseudo, l);
+      const className = (Array.isArray(cls) ? cls[0]?.name : cls?.name) ?? '?';
+      elsewhereByPseudo.set(st.pseudo, [...(elsewhereByPseudo.get(st.pseudo) || []), { id: st.id, classId: st.class_id as string, className }]);
     });
 
     // Historique (classe précédente + moyenne) des détachés
@@ -703,11 +706,7 @@ export function Classes() {
     }
 
     const byPseudo = new Map<string, string[]>();
-    detachedList.forEach(d => {
-      const l = byPseudo.get(d.pseudo) || [];
-      l.push(d.id);
-      byPseudo.set(d.pseudo, l);
-    });
+    detachedList.forEach(d => byPseudo.set(d.pseudo, [...(byPseudo.get(d.pseudo) || []), d.id]));
 
     const matches: ImportMatch[] = [];
     const newPseudos: string[] = [];
