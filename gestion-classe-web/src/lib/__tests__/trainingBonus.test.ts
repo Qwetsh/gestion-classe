@@ -1,0 +1,107 @@
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * Bonus d'entraînement (demande de Thomas, 14/12/2026) : 0,5 point par priorité dont tous les
+ * exercices faisables sur la page sont faits, 1,5 au plus. Définition d'exemple : « organes »
+ * (3 exercices sur la page), « absorption » (3 exercices du livret papier seulement), « rediger »
+ * (1 modèle), « plus-loin » (1 exercice, pour l'élève sans souci).
+ */
+
+const server = vi.hoisted(() => ({ tables: {} as Record<string, unknown[]>, ranges: [] as [number, number][] }));
+vi.mock('../supabase', () => {
+  // Constructeur de requête : chaque méthode se renvoie elle-même, `await` rend la table simulée
+  const query = (table: string) => {
+    const q: Record<string, unknown> = {};
+    let range: [number, number] | null = null;
+    for (const m of ['select', 'eq', 'in', 'or', 'order']) q[m] = () => q;
+    q.range = (from: number, to: number) => { range = [from, to]; server.ranges.push(range); return q; };
+    q.then = (resolve: (v: unknown) => unknown) => {
+      const rows = server.tables[table] ?? [];
+      return Promise.resolve({ data: range ? rows.slice(range[0], range[1] + 1) : rows, error: null }).then(resolve);
+    };
+    return q;
+  };
+  return { supabase: { from: query } };
+});
+
+import { BONUS_MAX, fetchTrainingBonuses, trainingBonus } from '../trainingBonus';
+import { publicDefinition } from '../../../../supabase/functions/eval-eleve/logic';
+
+const exemple: unknown = JSON.parse(readFileSync(new URL('./fixtures/remediation-exemple.json', import.meta.url), 'utf8'));
+const def = publicDefinition(exemple)!;
+const ORGANES = ['organes-1', 'organes-2', 'organes-3'];
+
+describe('bonus d’un élève', () => {
+  it('0,5 par priorité dont tous les exercices de la page sont faits', () => {
+    const b = trainingBonus(def, ['organes', 'rediger'], new Set([...ORGANES, 'rediger-1']));
+    expect(b).toEqual({ priorites: ['organes', 'rediger'], terminees: ['organes', 'rediger'], exercices: 4, points: 1 });
+  });
+
+  it('une priorité à moitié faite ne compte pas', () => {
+    expect(trainingBonus(def, ['organes'], new Set(['organes-1', 'organes-2'])).points).toBe(0);
+  });
+
+  it('seules les priorités comptent : les autres exercices faits ne rapportent rien', () => {
+    const b = trainingBonus(def, ['rediger'], new Set([...ORGANES, 'plus-loin-1']));
+    expect(b.terminees).toEqual([]);
+    expect(b.points).toBe(0);
+    expect(b.exercices).toBe(4);
+  });
+
+  it('une priorité sans exercice faisable sur la page (livret papier) ne peut pas être terminée', () => {
+    expect(trainingBonus(def, ['absorption'], new Set(['absorption-1', 'absorption-2', 'absorption-3'])).points).toBe(0);
+  });
+
+  it('l’élève sans souci a « Pour aller plus loin », qui compte comme une priorité', () => {
+    expect(trainingBonus(def, [], new Set(['plus-loin-1']))).toMatchObject({ priorites: ['plus-loin'], terminees: ['plus-loin'], points: 0.5 });
+  });
+
+  it('pas de liste de priorités : pas de bonus', () => {
+    expect(trainingBonus(def, null, new Set(ORGANES))).toMatchObject({ priorites: [], points: 0 });
+  });
+
+  it('1,5 au plus, et un exercice inconnu de la définition ne compte pas', () => {
+    const b = trainingBonus(def, ['organes', 'rediger', 'plus-loin'], new Set([...ORGANES, 'rediger-1', 'plus-loin-1', 'retire-1']));
+    expect(b.points).toBe(BONUS_MAX);
+    expect(b.exercices).toBe(5);
+  });
+});
+
+describe('bonus des élèves d’une éval, lus en base', () => {
+  const A = '11111111-1111-4111-8111-111111111111';
+  const S1 = '33333333-3333-4333-8333-333333333331';
+  const S2 = '33333333-3333-4333-8333-333333333332';
+  const S3 = '33333333-3333-4333-8333-333333333333';
+
+  beforeEach(() => {
+    server.ranges = [];
+    server.tables = {
+      remediation_sets: [{ assessment_id: A, series_id: null, subject_version: null, definition: exemple }],
+      remediation_assignments: [{ student_id: S1, soucis: ['organes'] }, { student_id: S2, soucis: [] }],
+      assessment_grades: [{ student_id: S1, subject_version: null }, { student_id: S2, subject_version: null }],
+      remediation_progress: [
+        ...ORGANES.map((exercise_id) => ({ student_id: S1, exercise_id })),
+        { student_id: S3, exercise_id: 'organes-1' },
+      ],
+    };
+  });
+
+  it('calcule le bonus de chaque élève qui a une liste ; les autres n’en ont pas', async () => {
+    const bonuses = await fetchTrainingBonuses({ id: A, series_id: null });
+    expect(bonuses.get(S1)).toMatchObject({ terminees: ['organes'], points: 0.5 });
+    expect(bonuses.get(S2)).toMatchObject({ priorites: ['plus-loin'], terminees: [], points: 0 });
+    expect(bonuses.has(S3)).toBe(false);
+  });
+
+  it('lit les exercices faits par pages de 1 000', async () => {
+    server.tables.remediation_progress = Array.from({ length: 1500 }, (_, i) => ({ student_id: S1, exercise_id: `x-${i}` }));
+    await fetchTrainingBonuses({ id: A, series_id: null });
+    expect(server.ranges).toEqual([[0, 999], [1000, 1999]]);
+  });
+
+  it('sans exercices de remédiation pour l’éval : rien', async () => {
+    server.tables.remediation_sets = [];
+    expect((await fetchTrainingBonuses({ id: A, series_id: null })).size).toBe(0);
+  });
+});

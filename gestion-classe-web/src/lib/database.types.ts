@@ -2695,6 +2695,58 @@ export type Database = {
           },
         ]
       }
+      remediation_progress: {
+        Row: {
+          assessment_id: string
+          best_score: number | null
+          done: boolean
+          exercise_id: string
+          student_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          assessment_id: string
+          best_score?: number | null
+          done?: boolean
+          exercise_id: string
+          student_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          assessment_id?: string
+          best_score?: number | null
+          done?: boolean
+          exercise_id?: string
+          student_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "remediation_progress_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "pending_makeups"
+            referencedColumns: ["assessment_id"]
+          },
+          {
+            foreignKeyName: "remediation_progress_assessment_id_fkey"
+            columns: ["assessment_id"]
+            isOneToOne: false
+            referencedRelation: "written_assessments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "remediation_progress_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       remediation_sets: {
         Row: {
           assessment_id: string | null

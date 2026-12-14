@@ -115,18 +115,24 @@ export function printedPriorities(
   return out;
 }
 
+/** Les définitions de remédiation qui peuvent s'appliquer à l'éval : la sienne et celles de sa série. */
+export async function fetchRemediationSets(assessment: { id: string; series_id: string | null }): Promise<RemediationSetRow[]> {
+  const owner = assessment.series_id
+    ? `assessment_id.eq.${assessment.id},series_id.eq.${assessment.series_id}`
+    : `assessment_id.eq.${assessment.id}`;
+  const setsRes = await supabase.from('remediation_sets').select('assessment_id, series_id, subject_version, definition').or(owner);
+  if (setsRes.error) throw setsRes.error;
+  return setsRes.data ?? [];
+}
+
 /** Priorités de remédiation des élèves pour l'éval, lues en base (vide si rien n'a été envoyé). */
 export async function fetchPrintedPriorities(
   assessment: { id: string; series_id: string | null },
   studentIds: string[],
 ): Promise<Map<string, string[]>> {
   if (studentIds.length === 0) return new Map();
-  const owner = assessment.series_id
-    ? `assessment_id.eq.${assessment.id},series_id.eq.${assessment.series_id}`
-    : `assessment_id.eq.${assessment.id}`;
-  const setsRes = await supabase.from('remediation_sets').select('assessment_id, series_id, subject_version, definition').or(owner);
-  if (setsRes.error) throw setsRes.error;
-  if (!setsRes.data?.length) return new Map();
+  const sets = await fetchRemediationSets(assessment);
+  if (sets.length === 0) return new Map();
 
   const [assignRes, gradesRes] = await Promise.all([
     supabase.from('remediation_assignments').select('student_id, soucis').eq('assessment_id', assessment.id).in('student_id', studentIds),
@@ -135,7 +141,7 @@ export async function fetchPrintedPriorities(
   if (assignRes.error) throw assignRes.error;
   if (gradesRes.error) throw gradesRes.error;
   const versions = new Map((gradesRes.data ?? []).map((g) => [g.student_id, g.subject_version]));
-  return printedPriorities(assessment.id, setsRes.data, assignRes.data ?? [], versions);
+  return printedPriorities(assessment.id, sets, assignRes.data ?? [], versions);
 }
 
 // ---------------------------------------------------------------------------------------------
