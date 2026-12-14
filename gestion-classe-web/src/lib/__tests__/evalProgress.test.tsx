@@ -73,7 +73,7 @@ describe('ce que la page lit et envoie', () => {
 
   it('envoie le jeton et les exercices dans le corps de l’appel "progress"', async () => {
     invoke.mockResolvedValue({ data: { state: 'open', faits: ['organes-1', 'organes-2', 'Mal formé'] }, error: null });
-    expect(await sendEvalProgress(TOKEN, [{ id: 'organes-2', score: 1 }])).toEqual(['organes-1', 'organes-2']);
+    expect(await sendEvalProgress(TOKEN, [{ id: 'organes-2', score: 1 }])).toEqual({ faits: ['organes-1', 'organes-2'], reussis: [] });
     expect(invoke).toHaveBeenCalledWith('eval-eleve', { body: { action: 'progress', token: TOKEN, items: [{ id: 'organes-2', score: 1 }] } });
   });
 

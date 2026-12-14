@@ -39,7 +39,7 @@ const won = (ids: string[]): Map<string, number | null> => new Map(ids.map((id) 
 describe('bonus d’un élève', () => {
   it('0,5 par priorité dont tous les exercices de la page sont réussis', () => {
     const b = trainingBonus(def, ['organes', 'rediger'], won([...ORGANES, 'rediger-1']));
-    expect(b).toEqual({ priorites: ['organes', 'rediger'], terminees: ['organes', 'rediger'], exercices: 4, points: 1 });
+    expect(b).toEqual({ priorites: ['organes', 'rediger'], terminees: ['organes', 'rediger'], exercices: 4, reussis: 4, points: 1 });
   });
 
   it('une priorité à moitié faite ne compte pas', () => {
@@ -48,7 +48,7 @@ describe('bonus d’un élève', () => {
 
   it('un exercice fait mais raté ne compte pas : cliquer au hasard ne rapporte rien', () => {
     const rate = new Map<string, number | null>([['organes-1', 0], ['organes-2', 0.5], ['organes-3', 1]]);
-    expect(trainingBonus(def, ['organes'], rate)).toMatchObject({ terminees: [], exercices: 3, points: 0 });
+    expect(trainingBonus(def, ['organes'], rate)).toMatchObject({ terminees: [], exercices: 3, reussis: 1, points: 0 });
     expect(trainingBonus(def, ['organes'], new Map([...rate, ['organes-1', 1], ['organes-2', 1]])).points).toBe(0.5);
   });
 
@@ -104,7 +104,7 @@ describe('bonus des élèves d’une éval, lus en base', () => {
       remediation_assignments: [{ student_id: S1, soucis: ['organes'] }, { student_id: S2, soucis: [] }, { student_id: S3, soucis: ['organes'] }],
       assessment_grades: [{ student_id: S1, subject_version: null }, { student_id: S2, subject_version: null }, { student_id: S3, subject_version: null }],
       remediation_progress: [
-        ...ORGANES.map((exercise_id) => ({ student_id: S1, exercise_id, best_score: 1 })),
+        ...ORGANES.map((exercise_id, i) => ({ student_id: S1, exercise_id, best_score: 1, updated_at: `2026-12-1${i}T10:00:00+00:00` })),
         // S3 a tout fait, mais un exercice est raté : pas de bonus
         ...ORGANES.map((exercise_id, i) => ({ student_id: S3, exercise_id, best_score: i === 0 ? 0 : 1 })),
         { student_id: S4, exercise_id: 'organes-1', best_score: 1 },
@@ -114,8 +114,8 @@ describe('bonus des élèves d’une éval, lus en base', () => {
 
   it('calcule le bonus de chaque élève qui a une liste ; les autres n’en ont pas', async () => {
     const bonuses = await fetchTrainingBonuses({ id: A, series_id: null });
-    expect(bonuses.get(S1)).toMatchObject({ terminees: ['organes'], points: 0.5 });
-    expect(bonuses.get(S2)).toMatchObject({ priorites: ['plus-loin'], terminees: [], points: 0 });
+    expect(bonuses.get(S1)).toMatchObject({ terminees: ['organes'], points: 0.5, reussis: 3, derniere: '2026-12-12T10:00:00+00:00' });
+    expect(bonuses.get(S2)).toMatchObject({ priorites: ['plus-loin'], terminees: [], points: 0, derniere: null });
     expect(bonuses.get(S3)).toMatchObject({ terminees: [], exercices: 3, points: 0 });
     expect(bonuses.has(S4)).toBe(false);
   });

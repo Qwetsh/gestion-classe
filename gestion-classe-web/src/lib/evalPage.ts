@@ -20,10 +20,12 @@ import { supabase } from './supabase';
 import { seedSignedUrls } from './boardMedia';
 import type { CourseDoc } from './course/courseDoc';
 import {
-  EVAL_TOKEN, MAX_PROGRESS_ITEMS, PAGE_TYPES, isPageExercise, isSucceeded, parseEvalView, type EvalView, type PublicExercise, type PublicSouci,
+  BONUS_PER_PRIORITY, EVAL_TOKEN, MAX_PROGRESS_ITEMS, PAGE_TYPES, finishedPriorities, isPageExercise, isSucceeded, parseBonusInfo,
+  parseEvalView, type BonusInfo, type EvalView, type PublicExercise, type PublicSouci,
 } from '../../../supabase/functions/eval-eleve/logic';
+import { studentBody, type StudentKey } from './studentKey';
 
-export { EVAL_TOKEN, type EvalView, type PublicExercise, type PublicSouci };
+export { BONUS_PER_PRIORITY, EVAL_TOKEN, type BonusInfo, type EvalView, type PublicExercise, type PublicSouci };
 
 export type OpenView = Extract<EvalView, { state: 'open' }>;
 
@@ -40,6 +42,18 @@ export class EvalPageError extends Error {
   }
 }
 
+/**
+ * Par où la séance s'adresse au serveur : le jeton du QR, ou, depuis l'espace élève (code déjà
+ * tapé), le code et l'éval. Le serveur suit le même chemin dans les deux cas, derrière les mêmes
+ * verrous.
+ */
+export type EvalAccess = { token: string } | { key: StudentKey; assessmentId: string };
+
+const accessBody = (access: string | EvalAccess): Record<string, string> => {
+  if (typeof access === 'string') return { token: access };
+  return 'token' in access ? { token: access.token } : { ...studentBody(access.key), assessmentId: access.assessmentId };
+};
+
 /** Le jeton tel qu'il est dans l'adresse (`#<jeton>`), ou null s'il est absent ou mal formé. */
 export function tokenFromHash(hash: string): string | null {
   const token = hash.replace(/^#/, '').trim();
@@ -51,8 +65,8 @@ export function tokenFromHash(hash: string): string | null {
  * on la relit avec `parseEvalView`, pas avec `evalView` (qui attend la forme brute de la base et
  * faisait tomber le nom de l'éval et tous les exercices).
  */
-export async function fetchEvalView(token: string): Promise<EvalView> {
-  const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'get', token } });
+export async function fetchEvalView(access: string | EvalAccess): Promise<EvalView> {
+  const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'get', ...accessBody(access) } });
   if (error) {
     const status = (error as { context?: { status?: number } }).context?.status;
     throw new EvalPageError(status ? 'server' : 'network');
@@ -88,8 +102,8 @@ export function parseEvalCorrection(raw: unknown): EvalCorrection {
 }
 
 /** La correction de l'éval de ce jeton, à l'instant ; les adresses de ses images sont posées là où le rendu des cours les cherche. */
-export async function fetchEvalCorrection(token: string): Promise<EvalCorrection> {
-  const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'correction', token } });
+export async function fetchEvalCorrection(access: string | EvalAccess): Promise<EvalCorrection> {
+  const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'correction', ...accessBody(access) } });
   if (error) {
     const status = (error as { context?: { status?: number } }).context?.status;
     throw new EvalPageError(status ? 'server' : 'network');
@@ -299,16 +313,82 @@ export function unsentItems(
     .map(([id, p]) => (p.best === undefined ? { id } : { id, score: p.best }));
 }
 
+/** Ce que le serveur sait après un envoi : exercices faits, réussis, et bonus enregistré. */
+export interface ServerProgress { faits: string[]; reussis: string[]; bonus?: BonusInfo }
+
 /**
- * Envoie des exercices terminés. Rend la liste de ce que le serveur sait fait, ou null si la page
- * n'est plus ouverte (lien coupé, corrections retenues) : il n'y a alors plus rien à envoyer.
+ * Envoie des exercices terminés. Rend ce que le serveur sait ensuite, ou null si la page n'est plus
+ * ouverte (lien coupé, corrections retenues) : il n'y a alors plus rien à envoyer.
  */
-export async function sendEvalProgress(token: string, items: readonly { id: string; score?: number }[]): Promise<string[] | null> {
-  const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'progress', token, items } });
+export async function sendEvalProgress(access: string | EvalAccess, items: readonly { id: string; score?: number }[]): Promise<ServerProgress | null> {
+  const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'progress', ...accessBody(access), items } });
   if (error) {
     const status = (error as { context?: { status?: number } }).context?.status;
     throw new EvalPageError(status ? 'server' : 'network');
   }
   if (!isObject(data) || data.state !== 'open' || !Array.isArray(data.faits)) return null;
-  return data.faits.filter((id): id is string => typeof id === 'string' && EXERCISE_ID.test(id));
+  const ids = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string' && EXERCISE_ID.test(id)) : []);
+  const bonus = parseBonusInfo(data.bonus);
+  return { faits: ids(data.faits), reussis: ids(data.reussis), ...(bonus ? { bonus } : {}) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Priorités terminées et bonus, tels que la page les montre
+// ---------------------------------------------------------------------------------------------
+
+/** Les priorités de l'élève dont tous les exercices de la page sont réussis, d'après le téléphone. */
+export function finishedKeys(remediation: NonNullable<OpenView['remediation']>, progress: Progress): string[] {
+  const scores = new Map(Object.entries(progress).map(([id, p]) => [id, p.best ?? null] as const));
+  return finishedPriorities(remediation.soucis, remediation.priorites, scores);
+}
+
+/** La priorité que cet exercice vient de terminer (elle ne l'était pas avant), ou null. */
+export function priorityJustFinished(
+  remediation: NonNullable<OpenView['remediation']>, progress: Progress, id: string, score?: number,
+): string | null {
+  if (!remediation.trie) return null;
+  const before = new Set(finishedKeys(remediation, progress));
+  return finishedKeys(remediation, recordDone(progress, id, score)).find((k) => !before.has(k)) ?? null;
+}
+
+/** « 14 janvier » : une date limite telle que l'élève la lit. */
+export function shortDate(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+}
+
+/** « +0,5 » : des points de bonus tels que l'élève les lit. */
+export const bonusText = (points: number): string => `+${String(points).replace('.', ',')}`;
+
+// ---------------------------------------------------------------------------------------------
+// Les séances ouvertes à l'élève, pour l'onglet Notes de son espace
+// ---------------------------------------------------------------------------------------------
+
+export interface EvalSession { assessmentId: string; correction: boolean; priorites: number; terminees: number }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const count = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 3 ? v : 0);
+
+/** Relit la liste des séances rendue par le serveur ; une entrée mal formée tombe. */
+export function parseEvalSessions(raw: unknown): EvalSession[] {
+  if (!isObject(raw) || !Array.isArray(raw.sessions)) return [];
+  const out: EvalSession[] = [];
+  for (const s of raw.sessions) {
+    if (!isObject(s) || typeof s.assessmentId !== 'string' || !UUID.test(s.assessmentId)) continue;
+    out.push({ assessmentId: s.assessmentId, correction: s.correction === true, priorites: count(s.priorites), terminees: Math.min(count(s.terminees), count(s.priorites)) });
+  }
+  return out;
+}
+
+/**
+ * Les évals pour lesquelles l'élève a une séance ouverte (correction, exercices) : celles dont son
+ * professeur a préparé les QR, derrière les mêmes verrous que le QR.
+ */
+export async function fetchEvalSessions(key: StudentKey): Promise<EvalSession[]> {
+  const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'sessions', ...studentBody(key) } });
+  if (error) {
+    const status = (error as { context?: { status?: number } }).context?.status;
+    throw new EvalPageError(status ? 'server' : 'network');
+  }
+  return parseEvalSessions(data);
 }

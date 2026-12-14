@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, FileCheck, FileText, PenLine } from 'lucide-react';
+import { ChevronDown, ChevronUp, FileCheck, FileText, ListChecks, PenLine } from 'lucide-react';
 import {
   fetchStudentGrades,
   fetchStudentDocUrl,
   type StudentAssessment,
   type StudentDocKind,
 } from '../lib/studentGrades';
-import { formatGrade, STATUS_LABEL, studentAverage, type GradeStatus } from '../lib/gradeStats';
+import { formatGrade, gradeWithBonus, STATUS_LABEL, studentAverage, type GradeStatus } from '../lib/gradeStats';
 import { StudentWorkSheet } from './StudentWorkSheet';
+import { StudentEvalSession } from './eval-eleve/StudentEvalSession';
+import { fetchEvalSessions, type EvalSession } from '../lib/evalPage';
 import type { StudentKey } from '../lib/studentKey';
 import { GradeDetailsView, type DetailsPalette } from './GradeDetailsView';
 import { parseGradeDetails } from '../lib/gradeDetails';
@@ -15,6 +17,8 @@ import { parseGradeDetails } from '../lib/gradeDetails';
 /**
  * Onglet « Notes › Évaluations » de l'espace élève : ses notes, le sujet et le corrigé, et pour les
  * activités numériques sa copie corrigée (StudentWorkSheet, plein écran pensé pour le téléphone).
+ * Quand son professeur a préparé les QR d'une éval, « Mes exercices » ouvre la même séance que le
+ * QR de sa fiche (correction, priorités, exercices), sans avoir la feuille sous la main.
  *
  * L'élève ne voit que ses propres notes — aucune moyenne de classe, aucun classement sur
  * les évaluations. Les moyennes sont calculées ici avec `gradeStats`, le même module que
@@ -39,6 +43,12 @@ const DETAILS_PALETTE: DetailsPalette = {
 
 const shortDate = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
+/** « Mes exercices · 1/3 » : le bouton d'une séance, avec l'avancement des priorités s'il y en a. */
+function sessionLabel(s: EvalSession): string {
+  if (s.priorites === 0) return s.correction ? 'Ma correction et mes exercices' : 'Mes exercices';
+  return `Mes exercices · ${s.terminees}/${s.priorites}`;
+}
+
 /** Les moyennes de l'élève, calculées comme celles du carnet. */
 function averageOf(rows: StudentAssessment[], period: number | null): number | null {
   return studentAverage(
@@ -59,14 +69,24 @@ export function StudentGrades({ studentKey }: { studentKey: StudentKey }) {
   const [sheet, setSheet] = useState<StudentAssessment | null>(null);
   /** Évaluation dont le détail de correction est déplié. */
   const [openDetails, setOpenDetails] = useState<string | null>(null);
+  /** Séances ouvertes à l'élève (correction, exercices), par éval. */
+  const [sessions, setSessions] = useState<Map<string, EvalSession>>(new Map());
+  /** Séance affichée en plein écran. */
+  const [session, setSession] = useState<StudentAssessment | null>(null);
+  /** Relit notes et séances après une séance : le bonus et l'avancement ont pu changer. */
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let alive = true;
     fetchStudentGrades(studentKey)
       .then((r) => { if (alive) setRows(r.assessments); })
       .catch(() => { if (alive) setError('Impossible de charger tes notes.'); });
+    // Sans séances (panne, pas de réseau), les notes s'affichent quand même
+    fetchEvalSessions(studentKey)
+      .then((list) => { if (alive) setSessions(new Map(list.map((x) => [x.assessmentId, x]))); })
+      .catch(() => {});
     return () => { alive = false; };
-  }, [studentKey]);
+  }, [studentKey, version]);
 
   const openDoc = async (assessment: StudentAssessment, kind: StudentDocKind) => {
     const key = `${assessment.id}|${kind}`;
@@ -146,7 +166,8 @@ export function StudentGrades({ studentKey }: { studentKey: StudentKey }) {
                 )}
                 {hasGrade && (a.training_bonus ?? 0) > 0 && (
                   <span className="el-chip el-chip--pos" style={{ alignSelf: 'flex-start', whiteSpace: 'normal' }}>
-                    +{formatGrade(a.training_bonus!)} pour tes exercices d’entraînement{a.counts_in_average ? ', ajouté dans ta moyenne' : ''}
+                    +{formatGrade(a.training_bonus!)} pour tes exercices d’entraînement
+                    {a.counts_in_average ? ` : note comptée ${formatGrade(gradeWithBonus({ studentId: '', status: a.status, grade: a.grade }, a.training_bonus))}/20` : ''}
                   </span>
                 )}
               </div>
@@ -168,8 +189,13 @@ export function StudentGrades({ studentKey }: { studentKey: StudentKey }) {
 
             {a.corrections_withheld && <p className="el-note">La correction sera publiée plus tard.</p>}
 
-            {(details || a.has_subject || a.has_correction || a.has_work) && (
+            {(details || a.has_subject || a.has_correction || a.has_work || sessions.has(a.id)) && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {sessions.has(a.id) && (
+                  <button type="button" className="el-btn el-btn--soft" onClick={() => setSession(a)}>
+                    <ListChecks size={18} aria-hidden /> {sessionLabel(sessions.get(a.id)!)}
+                  </button>
+                )}
                 {a.has_work && (
                   <button type="button" className="el-btn el-btn--soft" onClick={() => setSheet(a)}>
                     <PenLine size={18} aria-hidden /> Ma copie corrigée
@@ -205,6 +231,9 @@ export function StudentGrades({ studentKey }: { studentKey: StudentKey }) {
 
       {sheet && (
         <StudentWorkSheet studentKey={studentKey} assessmentId={sheet.id} assessmentName={sheet.name} onClose={() => setSheet(null)} />
+      )}
+      {session && (
+        <StudentEvalSession studentKey={studentKey} assessmentId={session.id} onClose={() => { setSession(null); setVersion((v) => v + 1); }} />
       )}
     </>
   );

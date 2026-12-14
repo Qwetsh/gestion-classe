@@ -36,6 +36,7 @@ import {
 } from '../lib/carnetView';
 import { ColumnHeader } from './carnet/ColumnHeader';
 import { BonusCell, BonusHeader, useTrainingBonuses } from './carnet/BonusColumn';
+import { TrainingFollowDialog } from './carnet/TrainingFollowDialog';
 import { bonusPoints } from '../lib/trainingBonus';
 import { KindIcon } from './KindIcon';
 import { fetchClassProductions, linkActivityToClass, type ActivityRow } from '../lib/productionsQueries';
@@ -266,6 +267,8 @@ export function CarnetTab({ userId, account, onError }: {
   const visible = useMemo(() => filterAssessments(assessments, filters), [assessments, filters]);
   // Bonus d'entraînement (migration 112) : une colonne après chaque éval qui a des exercices de remédiation.
   const bonus = useTrainingBonuses(userId, assessments, onError);
+  /** Éval dont le suivi des exercices d'entraînement est ouvert. */
+  const [followFor, setFollowFor] = useState<{ id: string; series_id: string | null; name: string } | null>(null);
   const filtered = isFiltered(filters);
   const labels = useMemo(() => columnLabels(visible), [visible]);
   /** Ligne d'infos allégée (densité) : la date seulement si le nom ne la porte pas déjà, puis le
@@ -822,7 +825,7 @@ export function CarnetTab({ userId, account, onError }: {
                         onError={onError}
                       />
                     </th>
-                    {bonus.columns.has(a.id) && <BonusHeader assessment={a} style={th} />}
+                    {bonus.columns.has(a.id) && <BonusHeader assessment={a} style={th} onOpen={setFollowFor} />}
                     </Fragment>
                   );
                 })}
@@ -1168,6 +1171,10 @@ export function CarnetTab({ userId, account, onError }: {
             await load();
           }}
         />
+      )}
+
+      {followFor && (
+        <TrainingFollowDialog userId={userId} assessment={followFor} students={students} saved={bonus.saved} onClose={() => setFollowFor(null)} />
       )}
 
       </div>

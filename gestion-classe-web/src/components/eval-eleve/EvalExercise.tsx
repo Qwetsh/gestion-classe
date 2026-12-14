@@ -23,6 +23,12 @@ interface Props {
 }
 
 export function EvalExercise({ exercise, done, tried = false, onDone }: Props) {
+  /** Réussi après s'être trompé : on le dit, c'est ce qui fait progresser. */
+  const [fixed, setFixed] = useState(false);
+  const attempt = (score?: number) => {
+    if (score === 1 && tried && !done) setFixed(true);
+    onDone(score);
+  };
   const consigne = typeof exercise.consigne === 'string' ? exercise.consigne : exercise.type === 'vrai_faux' ? 'Vrai ou faux ?' : '';
   return (
     <section className="ee-ex" aria-label={consigne || 'Exercice'}>
@@ -31,10 +37,11 @@ export function EvalExercise({ exercise, done, tried = false, onDone }: Props) {
         {done && <span className="ee-ex__done">{exercise.type === 'modele' ? 'Fait' : 'Réussi'}</span>}
         {!done && tried && <span className="ee-ex__done ee-ex__done--retry">À réessayer</span>}
       </div>
-      {exercise.type === 'qcm' && <Qcm ex={exercise as QcmExercise} onDone={onDone} />}
-      {exercise.type === 'vrai_faux' && <VraiFaux ex={exercise as VraiFauxExercise} onDone={onDone} />}
-      {exercise.type === 'ordre' && <Ordre ex={exercise as OrdreExercise} onDone={onDone} />}
-      {exercise.type === 'modele' && <Modele ex={exercise as ModeleExercise} onDone={onDone} />}
+      {exercise.type === 'qcm' && <Qcm ex={exercise as QcmExercise} onDone={attempt} />}
+      {exercise.type === 'vrai_faux' && <VraiFaux ex={exercise as VraiFauxExercise} onDone={attempt} />}
+      {exercise.type === 'ordre' && <Ordre ex={exercise as OrdreExercise} onDone={attempt} />}
+      {exercise.type === 'modele' && <Modele ex={exercise as ModeleExercise} onDone={attempt} />}
+      {fixed && <p className="ee-fixed" role="status">Tu as corrigé ton erreur.</p>}
     </section>
   );
 }

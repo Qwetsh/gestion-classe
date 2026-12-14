@@ -25,7 +25,7 @@
  */
 import { supabase } from './supabase';
 import {
-  finishedPriorities, priorities, publicDefinition, trainingPoints, type DoneScores, type PublicDefinition,
+  bonusUntil, finishedPriorities, priorities, publicDefinition, succeededExercises, trainingPoints, type DoneScores, type PublicDefinition,
 } from '../../../supabase/functions/eval-eleve/logic';
 import { definitionFor, fetchRemediationSets } from './correctionQr';
 import { fetchAllPages, type PageResult } from './paging';
@@ -39,6 +39,8 @@ export interface TrainingBonus {
   terminees: string[];
   /** Exercices faits, réussis ou non, priorités ou non (pour information). */
   exercices: number;
+  /** Parmi eux, ceux qui sont réussis (les seuls qui comptent). */
+  reussis: number;
   /** Points de bonus : 0,5 par priorité terminée, 1,5 au plus. */
   points: number;
 }
@@ -55,20 +57,27 @@ export function trainingBonus(def: PublicDefinition, assigned: readonly string[]
     priorites,
     terminees,
     exercices: [...done.keys()].filter((id) => known.has(id)).length,
+    reussis: succeededExercises(def.soucis, done).length,
     points: trainingPoints(terminees.length),
   };
 }
 
+/** Le bonus d'un élève, et le moment de son dernier exercice (suivi du professeur). */
+export interface TrainingFollow extends TrainingBonus { derniere: string | null }
+
 /** Lignes lues par page : la base n'en rend pas plus de 1 000 à la fois (31 exercices × 32 élèves = 992). */
 const PAGE = 1000;
 
+/** Ce qu'un élève a fait pour l'éval : meilleur score par exercice, et jour de son dernier exercice. */
+interface StudentDone { scores: Map<string, number | null>; last: string | null }
+
 /** Exercices faits de chaque élève pour l'éval, avec leur meilleur score. */
-async function fetchDone(assessmentId: string): Promise<Map<string, Map<string, number | null>>> {
-  const done = new Map<string, Map<string, number | null>>();
+async function fetchDone(assessmentId: string): Promise<Map<string, StudentDone>> {
+  const done = new Map<string, StudentDone>();
   for (let from = 0; ; from += PAGE) {
     const res = await supabase
       .from('remediation_progress')
-      .select('student_id, exercise_id, best_score')
+      .select('student_id, exercise_id, best_score, updated_at')
       .eq('assessment_id', assessmentId)
       .eq('done', true)
       .order('student_id')
@@ -77,8 +86,10 @@ async function fetchDone(assessmentId: string): Promise<Map<string, Map<string, 
     if (res.error) throw res.error;
     const rows = res.data ?? [];
     for (const r of rows) {
-      if (!done.has(r.student_id)) done.set(r.student_id, new Map());
-      done.get(r.student_id)!.set(r.exercise_id, r.best_score === null ? null : Number(r.best_score));
+      if (!done.has(r.student_id)) done.set(r.student_id, { scores: new Map(), last: null });
+      const entry = done.get(r.student_id)!;
+      entry.scores.set(r.exercise_id, r.best_score === null ? null : Number(r.best_score));
+      if (typeof r.updated_at === 'string' && (entry.last === null || r.updated_at > entry.last)) entry.last = r.updated_at;
     }
     if (rows.length < PAGE) return done;
   }
@@ -88,7 +99,7 @@ async function fetchDone(assessmentId: string): Promise<Map<string, Map<string, 
  * Bonus d'entraînement des élèves de l'éval qui ont une liste de priorités (vide si l'éval n'a pas
  * d'exercices de remédiation). Lu avec les droits du professeur.
  */
-export async function fetchTrainingBonuses(assessment: { id: string; series_id: string | null }): Promise<Map<string, TrainingBonus>> {
+export async function fetchTrainingBonuses(assessment: { id: string; series_id: string | null }): Promise<Map<string, TrainingFollow>> {
   const sets = await fetchRemediationSets(assessment);
   if (sets.length === 0) return new Map();
   const [assignRes, gradesRes, done] = await Promise.all([
@@ -99,11 +110,12 @@ export async function fetchTrainingBonuses(assessment: { id: string; series_id: 
   if (assignRes.error) throw assignRes.error;
   if (gradesRes.error) throw gradesRes.error;
   const versions = new Map((gradesRes.data ?? []).map((g) => [g.student_id, g.subject_version]));
-  const out = new Map<string, TrainingBonus>();
+  const out = new Map<string, TrainingFollow>();
   for (const a of assignRes.data ?? []) {
     const def = publicDefinition(definitionFor(sets, assessment.id, versions.get(a.student_id) ?? null));
     if (!def) continue;
-    out.set(a.student_id, trainingBonus(def, a.soucis, done.get(a.student_id) ?? new Map()));
+    const mine = done.get(a.student_id);
+    out.set(a.student_id, { ...trainingBonus(def, a.soucis, mine?.scores ?? new Map()), derniere: mine?.last ?? null });
   }
   return out;
 }
@@ -222,4 +234,25 @@ export async function resetBonus(
   }, { onConflict: 'assessment_id,student_id' });
   if (error) throw error;
   return { points, source: 'auto' };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Date limite du bonus (written_assessments.training_bonus_until, migration 113)
+// ---------------------------------------------------------------------------------------------
+
+/** Dernier jour où le bonus de l'éval se gagne (AAAA-MM-JJ), ou null : pas de date limite. */
+export async function fetchBonusUntil(assessmentId: string): Promise<string | null> {
+  const res = await supabase.from('written_assessments').select('training_bonus_until').eq('id', assessmentId).maybeSingle();
+  if (res.error) throw res.error;
+  return bonusUntil(res.data?.training_bonus_until);
+}
+
+/**
+ * Fixe ou retire la date limite du bonus d'une éval du professeur. Après cette date, la fonction
+ * serveur ne change plus les bonus de l'éval ; les exercices restent ouverts aux élèves.
+ */
+export async function saveBonusUntil(userId: string, assessmentId: string, until: string | null): Promise<void> {
+  if (until !== null && bonusUntil(until) === null) throw new Error('Date invalide');
+  const res = await supabase.from('written_assessments').update({ training_bonus_until: until }).eq('id', assessmentId).eq('user_id', userId);
+  if (res.error) throw res.error;
 }
