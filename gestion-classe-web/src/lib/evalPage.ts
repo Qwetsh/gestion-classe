@@ -10,7 +10,7 @@
  *    autres (trous, tri, construire) viendront au lot 4 et restent pour l'instant sur le livret papier.
  */
 import { supabase } from './supabase';
-import { EVAL_TOKEN, evalView, type EvalView, type PublicExercise, type PublicSouci } from '../../../supabase/functions/eval-eleve/logic';
+import { EVAL_TOKEN, parseEvalView, type EvalView, type PublicExercise, type PublicSouci } from '../../../supabase/functions/eval-eleve/logic';
 
 export { EVAL_TOKEN, type EvalView, type PublicExercise, type PublicSouci };
 
@@ -35,14 +35,18 @@ export function tokenFromHash(hash: string): string | null {
   return EVAL_TOKEN.test(token) ? token : null;
 }
 
-/** Ce que voit l'élève pour ce jeton, à l'instant. */
+/**
+ * Ce que voit l'élève pour ce jeton, à l'instant. La fonction serveur rend déjà une EvalView :
+ * on la relit avec `parseEvalView`, pas avec `evalView` (qui attend la forme brute de la base et
+ * faisait tomber le nom de l'éval et tous les exercices).
+ */
 export async function fetchEvalView(token: string): Promise<EvalView> {
   const { data, error } = await supabase.functions.invoke<unknown>('eval-eleve', { body: { action: 'get', token } });
   if (error) {
     const status = (error as { context?: { status?: number } }).context?.status;
     throw new EvalPageError(status ? 'server' : 'network');
   }
-  return evalView(data);
+  return parseEvalView(data);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -237,3 +237,40 @@ export function evalView(raw: unknown): EvalView {
     remediation,
   };
 }
+
+/**
+ * Côté page : relit la réponse de la fonction serveur, qui est déjà une EvalView (et non la forme
+ * brute de la base que lit `evalView`). Même liste blanche : un champ inconnu (une note glissée par
+ * erreur) ne passe pas, un exercice mal formé tombe, une priorité inconnue est ignorée.
+ */
+export function parseEvalView(raw: unknown): EvalView {
+  if (!isRecord(raw)) return EXPIRED;
+  if (raw.state === 'pending') return { state: 'pending' };
+  if (raw.state !== 'open') return EXPIRED;
+  const evaluation = isRecord(raw.evaluation) ? raw.evaluation : {};
+  let remediation: Extract<EvalView, { state: 'open' }>['remediation'] = null;
+  if (isRecord(raw.remediation) && Array.isArray(raw.remediation.soucis)) {
+    const soucis: PublicSouci[] = [];
+    const seen = new Set<string>();
+    for (const s of raw.remediation.soucis) {
+      if (!isRecord(s) || typeof s.cle !== 'string' || !SOUCI_KEY.test(s.cle) || seen.has(s.cle)) continue;
+      const head = pick(s, { cle: str, titre: str, competence: str }, { numero: int, rappel: str, pourquoi: str, questions: strs });
+      if (!head) continue;
+      const exercices = Array.isArray(s.exercices) ? s.exercices.map(publicExercise).filter((e): e is PublicExercise => e !== null) : [];
+      const souci = { ...head, exercices } as unknown as PublicSouci;
+      const document = documentTable(s.document);
+      if (document && Object.keys(document).length > 0) souci.document = document;
+      seen.add(s.cle);
+      soucis.push(souci);
+    }
+    const priorites = [...new Set((strs(raw.remediation.priorites) ?? []).filter((k) => seen.has(k)))].slice(0, 3);
+    remediation = { priorites, trie: raw.remediation.trie === true, soucis };
+  }
+  return {
+    state: 'open',
+    prenom: (str(raw.prenom) ?? '').trim().slice(0, 40),
+    evaluation: { nom: str(evaluation.nom) ?? '', date: str(evaluation.date) ?? null },
+    correction: raw.correction === true,
+    remediation,
+  };
+}
