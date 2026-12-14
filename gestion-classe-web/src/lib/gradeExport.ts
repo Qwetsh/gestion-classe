@@ -70,6 +70,7 @@ function averageOf(cls: ExportClass, studentId: string, period: number | null): 
     .map((a) => ({
       entry: entryOf(cls, a.id, studentId),
       assessment: { coefficient: Number(a.coefficient) || 0, countsInAverage: a.counts_in_average, onlyIfRaises: !!a.only_if_raises_average },
+      bonus: cls.bonuses?.get(cellKey(a.id, studentId)),
     }));
   const avg = studentAverage(rows);
   return avg === null ? null : round2(avg);
@@ -147,7 +148,13 @@ export function exportGradeBookXlsx(data: GradeBookExport, account: string): voi
         || (a.date ?? '').localeCompare(b.date ?? ''),
     );
 
-    const header = ['Élève', ...ordered.map((a) => columnLabel(a, multiYear))];
+    // Bonus d'entraînement (migration 112) : une colonne après l'éval qui en a, pour que la
+    // sauvegarde le contienne ; les moyennes l'incluent déjà.
+    const bonusOf = (aId: string, sId: string) => cls.bonuses?.get(cellKey(aId, sId));
+    const withBonus = new Set(ordered.filter((a) => cls.students.some((s) => bonusOf(a.id, s.id) !== undefined)).map((a) => a.id));
+    const header = ['Élève', ...ordered.flatMap((a) => (withBonus.has(a.id)
+      ? [columnLabel(a, multiYear), `${a.name} — bonus entraînement`]
+      : [columnLabel(a, multiYear)]))];
     for (const p of PERIODS) {
       if (ordered.some((a) => a.period === p)) header.push(`Moyenne T${p}`);
     }
@@ -157,7 +164,10 @@ export function exportGradeBookXlsx(data: GradeBookExport, account: string): voi
 
     for (const s of cls.students) {
       const line: (string | number)[] = [studentLabel(s)];
-      for (const a of ordered) line.push(exportCell(cls.grades.get(cellKey(a.id, s.id))));
+      for (const a of ordered) {
+        line.push(exportCell(cls.grades.get(cellKey(a.id, s.id))));
+        if (withBonus.has(a.id)) line.push(bonusOf(a.id, s.id) ?? '');
+      }
       for (const p of PERIODS) {
         if (!ordered.some((a) => a.period === p)) continue;
         line.push(averageOf(cls, s.id, p) ?? '');
@@ -168,18 +178,17 @@ export function exportGradeBookXlsx(data: GradeBookExport, account: string): voi
 
     // Pieds de tableau : moyenne et médiane de classe par évaluation.
     const stats = ordered.map((a) => describeGrades(cls.students.map((s) => entryOf(cls, a.id, s.id))));
-    rows.push([
-      'Moyenne classe',
-      ...stats.map((st) => (st.mean === null ? '' : round2(st.mean))),
-    ]);
-    rows.push([
-      'Médiane',
-      ...stats.map((st) => (st.median === null ? '' : round2(st.median))),
-    ]);
+    const footer = (pick: (st: (typeof stats)[number]) => number | null) => ordered.flatMap((a, i) => {
+      const v = pick(stats[i]);
+      const cell = v === null ? '' : round2(v);
+      return withBonus.has(a.id) ? [cell, ''] : [cell];
+    });
+    rows.push(['Moyenne classe', ...footer((st) => st.mean)]);
+    rows.push(['Médiane', ...footer((st) => st.median)]);
 
     const ws = XLSX.utils.aoa_to_sheet(rows);
     // Pas de gel des volets : SheetJS (edition communautaire) ne sait pas l'ecrire.
-    ws['!cols'] = [{ wch: 22 }, ...ordered.map(() => ({ wch: 16 })), ...PERIODS.map(() => ({ wch: 12 }))];
+    ws['!cols'] = [{ wch: 22 }, ...ordered.flatMap((a) => (withBonus.has(a.id) ? [{ wch: 16 }, { wch: 12 }] : [{ wch: 16 }])), ...PERIODS.map(() => ({ wch: 12 }))];
     XLSX.utils.book_append_sheet(wb, ws, sheetName(cls.className, taken));
   }
 
@@ -290,6 +299,7 @@ export function exportGradeBookPdf(data: GradeBookExport, account: string): void
           const rows = assessments.map((a) => ({
             entry: entryOf(cls, a.id, s.id),
             assessment: { coefficient: Number(a.coefficient) || 0, countsInAverage: a.counts_in_average, onlyIfRaises: !!a.only_if_raises_average },
+            bonus: cls.bonuses?.get(cellKey(a.id, s.id)),
           }));
           const avg = studentAverage(rows);
           return avg === null ? '—' : avg.toFixed(1).replace('.', ',');

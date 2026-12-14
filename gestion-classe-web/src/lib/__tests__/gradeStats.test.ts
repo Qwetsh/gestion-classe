@@ -4,6 +4,7 @@ import {
   effectiveGrade,
   formatGrade,
   formatRate,
+  gradeWithBonus,
   histogram,
   mean,
   parseGradeCell,
@@ -365,5 +366,36 @@ describe('studentAverage : éval qui ne compte que si elle monte la moyenne', ()
   it('sans autre note, l’élève garde sa meilleure note de ce genre', () => {
     expect(studentAverage([raising(9)])).toBe(9);
     expect(studentAverage([raising(9), raising(15)])).toBe(15);
+  });
+});
+
+describe('bonus d\'entraînement (migration 112)', () => {
+  it('s\'ajoute à une note saisie, 20 au plus', () => {
+    expect(gradeWithBonus(entry(12), 1.5)).toBe(13.5);
+    expect(gradeWithBonus(entry(19.5), 1.5)).toBe(20);
+    expect(gradeWithBonus(entry(12), '0.5' as unknown as number)).toBe(12.5);
+    expect(gradeWithBonus(entry(12), 0)).toBe(12);
+    expect(gradeWithBonus(entry(12), null)).toBe(12);
+    expect(gradeWithBonus(entry(12))).toBe(12);
+  });
+
+  it('ne remplace pas une note absente et ne compte pas pour un non-rendu, une absence ou une dispense', () => {
+    expect(gradeWithBonus(entry(null), 1)).toBeNull();
+    expect(gradeWithBonus(entry(null, 'absent'), 1)).toBeNull();
+    expect(gradeWithBonus(entry(null, 'dispense'), 1)).toBeNull();
+    expect(gradeWithBonus(entry(null, 'non_rendu'), 1)).toBeNull();
+    expect(gradeWithBonus(entry(null, 'non_rendu_zero'), 1)).toBe(0);
+  });
+
+  it('entre dans la moyenne de l\'élève', () => {
+    const w = { coefficient: 1, countsInAverage: true };
+    expect(studentAverage([{ entry: entry(10), assessment: w, bonus: 1 }, { entry: entry(14), assessment: w }])).toBe(12.5);
+    // Une éval qui ne compte que si elle monte la moyenne : jugée bonus compris
+    expect(studentAverage([
+      { entry: entry(12), assessment: w },
+      { entry: entry(11.5), assessment: { ...w, onlyIfRaises: true }, bonus: 1 },
+    ])).toBe(12.25);
+    // Une éval hors moyenne reste hors moyenne
+    expect(studentAverage([{ entry: entry(10), assessment: { ...w, countsInAverage: false }, bonus: 1 }])).toBeNull();
   });
 });

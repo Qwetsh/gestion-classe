@@ -25,6 +25,7 @@ import {
   finishedPriorities, priorities, publicDefinition, trainingPoints, type PublicDefinition,
 } from '../../../supabase/functions/eval-eleve/logic';
 import { definitionFor, fetchRemediationSets } from './correctionQr';
+import { fetchAllPages, type PageResult } from './paging';
 
 export { BONUS_MAX, BONUS_PER_PRIORITY } from '../../../supabase/functions/eval-eleve/logic';
 
@@ -100,3 +101,44 @@ export async function fetchTrainingBonuses(assessment: { id: string; series_id: 
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Bonus enregistrés (training_bonuses, migration 112), pour les moyennes
+// ---------------------------------------------------------------------------------------------
+
+/** Clé `${assessment_id}|${student_id}`, comme les notes du carnet et de l'export. */
+export const bonusKey = (assessmentId: string, studentId: string): string => `${assessmentId}|${studentId}`;
+
+/** Bonus enregistré d'une cellule : points et origine. */
+export interface SavedBonus { points: number; source: 'auto' | 'manuel' }
+export type SavedBonuses = Map<string, SavedBonus>;
+
+type BonusFilter = { userId: string } | { studentId: string } | { assessmentIds: readonly string[] };
+
+/**
+ * Les bonus enregistrés, par cellule (`bonusKey`) : de tout le compte, d'un élève ou de quelques
+ * évals. Lus avec les droits du professeur (il ne voit que les siens) et page par page.
+ */
+export async function fetchSavedBonuses(filter: BonusFilter): Promise<SavedBonuses> {
+  if ('assessmentIds' in filter && filter.assessmentIds.length === 0) return new Map();
+  type Row = { assessment_id: string; student_id: string; points: number | string; source: string };
+  const rows = await fetchAllPages<Row>(async (from, to) => {
+    let q = supabase.from('training_bonuses').select('assessment_id, student_id, points, source');
+    if ('userId' in filter) q = q.eq('user_id', filter.userId);
+    else if ('studentId' in filter) q = q.eq('student_id', filter.studentId);
+    else q = q.in('assessment_id', [...filter.assessmentIds]);
+    const r = await q.order('assessment_id').order('student_id').range(from, to);
+    return r as unknown as PageResult<Row>;
+  });
+  const out: SavedBonuses = new Map();
+  for (const r of rows) {
+    const points = Number(r.points);
+    if (!Number.isFinite(points)) continue;
+    out.set(bonusKey(r.assessment_id, r.student_id), { points, source: r.source === 'manuel' ? 'manuel' : 'auto' });
+  }
+  return out;
+}
+
+/** Les points seuls, pour `studentAverage`. */
+export const bonusPoints = (saved: SavedBonuses, assessmentId: string, studentId: string): number | null =>
+  saved.get(bonusKey(assessmentId, studentId))?.points ?? null;

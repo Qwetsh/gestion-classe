@@ -47,6 +47,7 @@ function averageOf(rows: StudentAssessment[], period: number | null): number | n
       .map((a) => ({
         entry: { studentId: 'me', grade: a.grade, status: a.status as GradeStatus },
         assessment: { coefficient: Number(a.coefficient) || 0, countsInAverage: a.counts_in_average, onlyIfRaises: !!a.only_if_raises_average },
+        bonus: a.training_bonus,
       })),
   );
 }
