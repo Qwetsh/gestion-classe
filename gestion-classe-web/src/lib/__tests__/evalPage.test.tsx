@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// La page du QR (/e#<jeton>, lot 2) ne lit que par la fonction serveur eval-eleve, et n'écrit rien
-// en base : toute autre porte vers la base fait échouer le test.
+// La page du QR (/e#<jeton>, lot 2) ne passe que par la fonction serveur eval-eleve, jamais
+// directement par la base : toute autre porte vers la base fait échouer le test.
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('../supabase', () => {
   const forbidden = () => { throw new Error('la page du QR ne doit pas toucher la base'); };
