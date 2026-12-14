@@ -139,6 +139,13 @@ Côté site : l'import de liste dans une classe rattachée doit, lui aussi, éca
 
 Vérifié quand : sur téléphone, élève récupéré, vrai nom associé, séance, synchro, suppression.
 
+Fait le 14/12/2026 :
+- Point 1 : import Excel du téléphone rapproché des élèves de la classe (PR mobile « import rapproché »). Pseudo comparé sans majuscules, accents ni ponctuation (le site écrit « Léa MA. », le téléphone « Léa MA »). Ambigu : laissé de côté et signalé ; appui long sur l'élève sans vrai nom → « Associer un vrai nom » (avertit si le nom ne donne pas le pseudo).
+- Point 2 : sans objet sur le téléphone, qui ne permet pas de modifier un pseudo ; l'avertissement vit au lot F (site).
+- Point 3 : déjà écrit dans la PR mobile #13 (sur #12), pas encore essayée sur téléphone.
+- Point 4 : tenu par construction (le vrai nom est dans une table locale à part ; la réception ne réécrit que `students`). Cas limite : un élève modifié sur le téléphone et pas encore envoyé renvoie son ancien pseudo, qui repart chez les collègues.
+- Site : l'import de liste écarte les élèves déjà dans la classe (`src/lib/classImportDedup.ts`).
+
 ### Lot F — Page « Mon collège » et questionnaire (ouverture)
 
 Migration 113 (fonctions « partagé avec » et « géré par »), PR web. Types de la base régénérés (`npm run db:types` ; à la main si la commande casse, et le dire dans la PR).
