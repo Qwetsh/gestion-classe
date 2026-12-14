@@ -74,6 +74,24 @@ export function parseLinksRequest(body: Record<string, unknown>): LinksRequest |
   return { assessmentId: body.assessmentId.toLowerCase(), studentIds, days };
 }
 
+/** Code de l'élève (6 chiffres), tel qu'il le tape dans son espace. */
+export const STUDENT_CODE = /^\d{6}$/;
+
+export interface CodeRequest { code: string; studentId: string | null; assessmentId: string | null }
+
+/**
+ * Appel venu de l'espace élève : le code déjà tapé, la fiche choisie (un même code peut mener à
+ * plusieurs professeurs) et, pour ouvrir une séance, l'éval. Null si mal formé.
+ */
+export function parseCodeRequest(body: Record<string, unknown>): CodeRequest | null {
+  if (typeof body.code !== 'string' || !STUDENT_CODE.test(body.code)) return null;
+  const optional = (v: unknown): string | null | undefined => (v === undefined || v === null ? null : isUuid(v) ? v.toLowerCase() : undefined);
+  const studentId = optional(body.studentId);
+  const assessmentId = optional(body.assessmentId);
+  if (studentId === undefined || assessmentId === undefined) return null;
+  return { code: body.code, studentId, assessmentId };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Ce qui sort vers la page du QR
 // ---------------------------------------------------------------------------------------------
@@ -209,22 +227,64 @@ export const isPageExercise = (e: PublicExercise): boolean => PAGE_TYPES.has(e.t
 export const BONUS_PER_PRIORITY = 0.5;
 export const BONUS_MAX = 1.5;
 
+/** Exercices faits d'un élève : meilleur score de 0 à 1, ou null pour un exercice sans score (modèle). */
+export type DoneScores = ReadonlyMap<string, number | null>;
+
 /**
- * Les priorités terminées : celles dont tous les exercices faisables sur la page sont faits, quel
- * que soit le score (on récompense l'effort). Une priorité sans exercice faisable sur la page ne
- * peut pas l'être. Seules les priorités de l'élève comptent : les autres exercices restent ouverts,
- * sans bonus.
+ * Un exercice compte quand il est réussi (décision de Thomas, 14/12/2026, après relecture : « fait
+ * quel que soit le score » se gagnait en cliquant au hasard). Réussi : tout juste, en autant
+ * d'essais qu'il faut (le meilleur score ne baisse jamais). Un modèle n'a pas de score : il compte
+ * dès que l'élève a comparé sa réponse. `best` absent : exercice pas encore fait.
  */
-export function finishedPriorities(soucis: readonly PublicSouci[], priorites: readonly string[], done: ReadonlySet<string>): string[] {
+export const isSucceeded = (e: PublicExercise, best: number | null | undefined): boolean =>
+  best !== undefined && (e.type === 'modele' || (best !== null && best >= 1));
+
+/** Les exercices réussis parmi ceux de la page, dans l'ordre de la définition. */
+export function succeededExercises(soucis: readonly PublicSouci[], done: DoneScores): string[] {
+  const out = new Set<string>();
+  for (const s of soucis) for (const e of s.exercices) if (isPageExercise(e) && isSucceeded(e, done.get(e.id))) out.add(e.id);
+  return [...out];
+}
+
+/**
+ * Les priorités terminées : celles dont tous les exercices faisables sur la page sont réussis
+ * (`isSucceeded`). Une priorité sans exercice faisable sur la page ne peut pas l'être. Seules les
+ * priorités de l'élève comptent : les autres exercices restent ouverts, sans bonus.
+ */
+export function finishedPriorities(soucis: readonly PublicSouci[], priorites: readonly string[], done: DoneScores): string[] {
   const byKey = new Map(soucis.map((s) => [s.cle, s]));
   return priorites.filter((k) => {
     const page = byKey.get(k)?.exercices.filter(isPageExercise) ?? [];
-    return page.length > 0 && page.every((e) => done.has(e.id));
+    return page.length > 0 && page.every((e) => isSucceeded(e, done.get(e.id)));
   });
 }
 
 /** Points de bonus : 0,5 par priorité terminée, 1,5 au plus. */
 export const trainingPoints = (finished: number): number => Math.min(BONUS_MAX, finished * BONUS_PER_PRIORITY);
+
+/** Ce que la page sait du bonus de l'élève : ce qui est réellement enregistré, jamais une promesse. */
+export interface BonusInfo {
+  /** Points enregistrés pour ses exercices ; null si le professeur a fixé le bonus lui-même. */
+  gagne: number | null;
+  /** Dernier jour pour gagner du bonus (AAAA-MM-JJ) ; null : pas de date limite. */
+  jusquau: string | null;
+  /** La date limite est passée : le bonus ne bouge plus, les exercices restent ouverts. */
+  clos: boolean;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Une date limite (AAAA-MM-JJ) telle qu'elle est en base, ou null. */
+export const bonusUntil = (v: unknown): string | null => (typeof v === 'string' && ISO_DATE.test(v) ? v : null);
+/** Le bonus est clos le lendemain de la date limite (`today` : AAAA-MM-JJ, heure de Paris). */
+export const bonusClosed = (until: string | null, today: string): boolean => until !== null && today > until;
+
+/** Relit le bonus rendu par le serveur ; tout ce qui n'est pas attendu tombe. */
+export function parseBonusInfo(raw: unknown): BonusInfo | undefined {
+  if (!isRecord(raw) || typeof raw.clos !== 'boolean') return undefined;
+  const gagne = raw.gagne === null ? null : typeof raw.gagne === 'number' && raw.gagne >= 0 && raw.gagne <= 20 ? raw.gagne : undefined;
+  if (gagne === undefined) return undefined;
+  return { gagne, jusquau: bonusUntil(raw.jusquau), clos: raw.clos };
+}
 
 export type EvalView =
   | { state: 'expired' }
@@ -237,6 +297,10 @@ export type EvalView =
       remediation: null | { priorites: string[]; trie: boolean; soucis: PublicSouci[] };
       /** Exercices que le serveur sait faits par l'élève (rendus par "get" quand il y a des exercices). */
       faits?: string[];
+      /** Parmi eux, ceux qu'il a réussis (`isSucceeded`) : les seuls qui comptent pour le bonus. */
+      reussis?: string[];
+      /** Son bonus d'entraînement (rendu par "get" quand il y a des exercices). */
+      bonus?: BonusInfo;
     };
 
 const EXPIRED: EvalView = { state: 'expired' };
@@ -303,6 +367,8 @@ export function parseEvalView(raw: unknown): EvalView {
     correction: raw.correction === true,
     remediation,
     ...(Array.isArray(raw.faits) ? { faits: knownDone(raw.faits, remediation) } : {}),
+    ...(Array.isArray(raw.reussis) ? { reussis: knownDone(raw.reussis, remediation) } : {}),
+    ...(parseBonusInfo(raw.bonus) ? { bonus: parseBonusInfo(raw.bonus) } : {}),
   };
 }
 

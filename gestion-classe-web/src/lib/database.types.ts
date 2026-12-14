@@ -4047,6 +4047,7 @@ export type Database = {
           short_name: string | null
           subject: string | null
           subject_path: string | null
+          training_bonus_until: string | null
           updated_at: string | null
           user_id: string
         }
@@ -4082,6 +4083,7 @@ export type Database = {
           short_name?: string | null
           subject?: string | null
           subject_path?: string | null
+          training_bonus_until?: string | null
           updated_at?: string | null
           user_id: string
         }
@@ -4117,6 +4119,7 @@ export type Database = {
           short_name?: string | null
           subject?: string | null
           subject_path?: string | null
+          training_bonus_until?: string | null
           updated_at?: string | null
           user_id?: string
         }

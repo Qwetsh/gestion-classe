@@ -176,11 +176,14 @@ describe('ce que l’élève a fait, dans son téléphone', () => {
     expect(await progressKey(TOKEN)).toBe(key);
   });
 
-  it('compte les exercices faits par souci', () => {
+  it('compte les exercices réussis par souci : un exercice raté reste à refaire, un modèle fait compte', () => {
     const souci = { cle: 's', titre: 't', competence: 'c', exercices: [
       { id: 's-1', type: 'qcm' }, { id: 's-2', type: 'modele' }, { id: 's-3', type: 'trous' },
     ] } as PublicSouci;
-    expect(souciProgress(souci, { 's-1': { done: true }, 's-3': { done: true } })).toEqual({ done: 1, total: 2 });
+    expect(souciProgress(souci, { 's-1': { done: true, best: 1 }, 's-3': { done: true } })).toEqual({ done: 1, total: 2 });
+    expect(souciProgress(souci, { 's-1': { done: true, best: 0 }, 's-2': { done: true } })).toEqual({ done: 1, total: 2 });
+    expect(souciProgress(souci, { 's-1': { done: true } })).toEqual({ done: 0, total: 2 });
+    expect(souciProgress(souci, { 's-1': { done: true, best: 1 }, 's-2': { done: true } })).toEqual({ done: 2, total: 2 });
   });
 });
 

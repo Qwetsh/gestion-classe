@@ -68,15 +68,25 @@ export function useTrainingBonuses(userId: string, assessments: readonly Assessm
   return { saved, columns, save };
 }
 
-const TITLE = 'Bonus d’entraînement : 0,5 point par priorité terminée sur la page du QR (1,5 au plus), ajouté à la note dans la moyenne (20 au plus).';
+const TITLE = 'Bonus d’entraînement : 0,5 point par priorité terminée sur la page du QR, tous ses exercices réussis (1,5 au plus), ajouté à la note dans la moyenne (20 au plus).';
 
-export function BonusHeader({ assessment, style }: { assessment: Assessment; style: CSSProperties }) {
+export function BonusHeader({ assessment, style, onOpen }: {
+  assessment: Assessment;
+  style: CSSProperties;
+  /** Ouvre le suivi des exercices de l'éval (qui a travaillé, date limite du bonus). */
+  onOpen: (assessment: Assessment) => void;
+}) {
   return (
     <th
       style={{ ...style, minWidth: 64, maxWidth: 80, textAlign: 'right', verticalAlign: 'top', fontWeight: 400 }}
-      title={`${assessment.name} — ${TITLE}\nTaper une valeur la fixe ; vider la case revient au calcul.`}
+      title={`${assessment.name} — ${TITLE}\nTaper une valeur la fixe ; vider la case revient au calcul.\nCliquer sur l’en-tête : suivi des exercices et date limite.`}
     >
-      <div className="gc-colhead__meta" style={{ whiteSpace: 'normal' }}>Bonus entr.</div>
+      <button
+        type="button" className="gc-colhead__meta" onClick={() => onOpen(assessment)}
+        style={{ whiteSpace: 'normal', background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'var(--indigo-ink)', cursor: 'pointer', textAlign: 'right', textDecoration: 'underline dotted' }}
+      >
+        Bonus entr.
+      </button>
     </th>
   );
 }

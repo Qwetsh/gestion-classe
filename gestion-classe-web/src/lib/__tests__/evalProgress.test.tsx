@@ -64,13 +64,16 @@ describe('ce que la page lit et envoie', () => {
     const served = JSON.parse(JSON.stringify({ ...open(), faits: ['organes-1', 'inconnu-1', 'organes-1', 3] }));
     const view = parseEvalView(served);
     expect(view.state === 'open' && view.faits).toEqual(['organes-1']);
+    expect('reussis' in view).toBe(false);
+    const won = parseEvalView(JSON.parse(JSON.stringify({ ...open(), faits: ['organes-1', 'organes-2'], reussis: ['organes-2', 'inconnu-1'] })));
+    expect(won.state === 'open' && won.reussis).toEqual(['organes-2']);
     // Sans liste du serveur (pas d'exercices), pas de champ
     expect('faits' in parseEvalView(JSON.parse(JSON.stringify(open())))).toBe(false);
   });
 
   it('envoie le jeton et les exercices dans le corps de l’appel "progress"', async () => {
     invoke.mockResolvedValue({ data: { state: 'open', faits: ['organes-1', 'organes-2', 'Mal formé'] }, error: null });
-    expect(await sendEvalProgress(TOKEN, [{ id: 'organes-2', score: 1 }])).toEqual(['organes-1', 'organes-2']);
+    expect(await sendEvalProgress(TOKEN, [{ id: 'organes-2', score: 1 }])).toEqual({ faits: ['organes-1', 'organes-2'], reussis: [] });
     expect(invoke).toHaveBeenCalledWith('eval-eleve', { body: { action: 'progress', token: TOKEN, items: [{ id: 'organes-2', score: 1 }] } });
   });
 
@@ -90,6 +93,19 @@ describe('ce que la page lit et envoie', () => {
     const known = new Set(['organes-1', 'organes-2', 'rediger-1']);
     expect(unsentItems(local, new Set(['organes-1']), known)).toEqual([{ id: 'rediger-1' }]);
     expect(unsentItems(local, new Set(), known)).toEqual([{ id: 'organes-1', score: 0.5 }, { id: 'rediger-1' }]);
+  });
+
+  it('rattrape aussi la réussite : celle du serveur rejoint le téléphone, celle du téléphone repart', () => {
+    const local = { 'organes-1': { done: true as const, best: 0.5 }, 'organes-2': { done: true as const, best: 1 }, 'rediger-1': { done: true as const } };
+    // Réussi sur un autre téléphone : le score du téléphone monte à 1 ; ce qui est déjà à jour ne bouge pas
+    expect(mergeServerDone(local, ['organes-1', 'organes-2'], ['organes-1'])).toEqual({ ...local, 'organes-1': { done: true, best: 1 } });
+    expect(mergeServerDone(local, ['organes-2'], ['organes-2'])).toBe(local);
+    expect(mergeServerDone({}, ['organes-1'], ['organes-1'])).toEqual({ 'organes-1': { done: true, best: 1 } });
+    // Essayé puis réussi sans réseau : le serveur le sait fait, pas réussi, donc le score repart
+    const known = new Set(['organes-1', 'organes-2', 'rediger-1']);
+    const faits = new Set(['organes-1', 'organes-2', 'rediger-1']);
+    expect(unsentItems(local, faits, known, new Set())).toEqual([{ id: 'organes-2', score: 1 }]);
+    expect(unsentItems(local, faits, known, new Set(['organes-2']))).toEqual([]);
   });
 });
 
