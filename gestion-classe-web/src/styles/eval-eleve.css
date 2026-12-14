@@ -67,6 +67,7 @@
 .ee-ex__top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .ee-ex__consigne { margin: 0; font-weight: 600; }
 .ee-ex__done { flex: none; font-size: 12px; font-weight: 700; color: var(--pos, #15803d); background: var(--pos-soft, #eaf6ee); padding: 2px 8px; border-radius: 999px; }
+.ee-ex__done--retry { color: var(--text-muted, #52525b); background: var(--surface-2, #f4f4f5); }
 
 .ee-btn {
   width: 100%; padding: 12px 14px; border-radius: var(--radius, 8px); border: 1px solid var(--border-strong, #d4d4d8);

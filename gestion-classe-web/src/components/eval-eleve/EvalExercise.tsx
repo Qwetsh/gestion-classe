@@ -1,8 +1,9 @@
 /**
  * Les exercices de la page du QR (`/e#<jeton>`, lot 2) : QCM, vrai ou faux, remettre dans l'ordre,
  * comparer à un modèle. Corrigés dans le téléphone, une explication à chaque réponse, pas de note.
- * Rien ne part au serveur : `onDone` prévient la page, qui garde le fait et le meilleur score dans
- * le téléphone (lib/evalPage.ts).
+ * `onDone` prévient la page à chaque essai ; elle garde le fait et le meilleur score (lib/evalPage.ts).
+ * Un exercice compte quand il est réussi, en autant d'essais qu'il faut : après une erreur, le QCM
+ * donne l'explication sans montrer la bonne réponse, et l'élève réessaie.
  */
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
@@ -13,18 +14,22 @@ import {
 
 interface Props {
   exercise: PublicExercise;
+  /** Exercice réussi : il compte. */
   done: boolean;
-  /** Exercice fait ; `score` de 0 à 1, absent pour un modèle. */
+  /** Exercice déjà essayé, réussi ou non. */
+  tried?: boolean;
+  /** Essai terminé ; `score` de 0 à 1, absent pour un modèle. */
   onDone: (score?: number) => void;
 }
 
-export function EvalExercise({ exercise, done, onDone }: Props) {
+export function EvalExercise({ exercise, done, tried = false, onDone }: Props) {
   const consigne = typeof exercise.consigne === 'string' ? exercise.consigne : exercise.type === 'vrai_faux' ? 'Vrai ou faux ?' : '';
   return (
     <section className="ee-ex" aria-label={consigne || 'Exercice'}>
       <div className="ee-ex__top">
         <p className="ee-ex__consigne">{consigne}</p>
-        {done && <span className="ee-ex__done">Fait</span>}
+        {done && <span className="ee-ex__done">{exercise.type === 'modele' ? 'Fait' : 'Réussi'}</span>}
+        {!done && tried && <span className="ee-ex__done ee-ex__done--retry">À réessayer</span>}
       </div>
       {exercise.type === 'qcm' && <Qcm ex={exercise as QcmExercise} onDone={onDone} />}
       {exercise.type === 'vrai_faux' && <VraiFaux ex={exercise as VraiFauxExercise} onDone={onDone} />}
@@ -48,7 +53,8 @@ function Qcm({ ex, onDone }: { ex: QcmExercise; onDone: Props['onDone'] }) {
   return (
     <>
       {ex.choix.map((c, i) => {
-        const cls = !answered ? '' : i === ex.bonne ? ' ee-btn--right' : i === chosen ? ' ee-btn--wrong' : '';
+        // Après une erreur, la bonne réponse n'est pas montrée : l'élève lit l'explication et réessaie
+        const cls = i !== chosen ? '' : right ? ' ee-btn--right' : ' ee-btn--wrong';
         return (
           <button key={i} type="button" className={`ee-btn${cls}`} disabled={answered} aria-pressed={chosen === i} onClick={() => choose(i)}>
             {c}
@@ -57,7 +63,7 @@ function Qcm({ ex, onDone }: { ex: QcmExercise; onDone: Props['onDone'] }) {
       })}
       {answered && (
         <p className={`ee-feedback ${right ? 'ee-feedback--right' : 'ee-feedback--wrong'}`} role="status">
-          {right ? 'Juste.' : 'Pas tout à fait : la bonne réponse est en vert.'}
+          {right ? 'Juste.' : ex.explication ? 'Pas tout à fait. Lis l’explication, puis réessaie.' : 'Pas tout à fait. Relis ta correction, puis réessaie.'}
           {ex.explication && <span>{ex.explication}</span>}
         </p>
       )}

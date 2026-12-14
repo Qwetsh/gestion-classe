@@ -6,9 +6,12 @@
  *    loin » pour un élève sans souci), dans l'ordre de `priorities` (eval-eleve/logic.ts), comme
  *    la page. Les autres exercices restent ouverts, sans bonus : sinon tout le monde fait tout et
  *    l'écart en faveur des élèves en difficulté (qui ont plus de priorités) disparaît.
- *  - Une priorité est terminée quand tous ses exercices faisables sur la page sont faits, peu
- *    importe le nombre d'essais ou le score : on récompense l'effort, pas la réussite (les bonnes
- *    réponses sont dans la page, et un camarade peut faire les exercices avec la feuille d'un autre).
+ *  - Une priorité est terminée quand tous ses exercices faisables sur la page sont réussis, peu
+ *    importe le nombre d'essais : l'erreur n'est pas punie, mais cliquer au hasard ne suffit plus
+ *    (règle changée le 14/12/2026 après relecture : « fait quel que soit le score » donnait +0,5 en
+ *    trois clics). Un modèle, sans score, compte dès que l'élève a comparé sa réponse. Le score
+ *    reste déclaré par la page : un envoi fabriqué à la main n'est pas empêché, risque accepté
+ *    (PLAN_remediation_qr.md § 4.4), le professeur peut corriger le bonus à la main.
  *    Une priorité sans exercice faisable sur la page (tous sur le livret papier) ne peut pas l'être.
  *  - 0,5 point par priorité terminée, 1,5 au plus.
  *  - Un élève sans liste de priorités (rattrapage, copie corrigée hors Correcteur) n'a pas de bonus
@@ -22,7 +25,7 @@
  */
 import { supabase } from './supabase';
 import {
-  finishedPriorities, priorities, publicDefinition, trainingPoints, type PublicDefinition,
+  finishedPriorities, priorities, publicDefinition, trainingPoints, type DoneScores, type PublicDefinition,
 } from '../../../supabase/functions/eval-eleve/logic';
 import { definitionFor, fetchRemediationSets } from './correctionQr';
 import { fetchAllPages, type PageResult } from './paging';
@@ -32,23 +35,26 @@ export { BONUS_MAX, BONUS_PER_PRIORITY } from '../../../supabase/functions/eval-
 export interface TrainingBonus {
   /** Priorités de l'élève, dans l'ordre (clés des soucis). */
   priorites: string[];
-  /** Celles dont tous les exercices faisables sur la page sont faits. */
+  /** Celles dont tous les exercices faisables sur la page sont réussis. */
   terminees: string[];
-  /** Exercices faits, priorités ou non (pour information). */
+  /** Exercices faits, réussis ou non, priorités ou non (pour information). */
   exercices: number;
   /** Points de bonus : 0,5 par priorité terminée, 1,5 au plus. */
   points: number;
 }
 
-/** Bonus d'un élève, d'après la définition qui s'applique à lui, sa liste de priorités et ses exercices faits. */
-export function trainingBonus(def: PublicDefinition, assigned: readonly string[] | null, done: ReadonlySet<string>): TrainingBonus {
+/**
+ * Bonus d'un élève, d'après la définition qui s'applique à lui, sa liste de priorités et ses
+ * exercices faits (avec leur meilleur score, null pour un modèle).
+ */
+export function trainingBonus(def: PublicDefinition, assigned: readonly string[] | null, done: DoneScores): TrainingBonus {
   const { priorites } = priorities(def, assigned);
   const terminees = finishedPriorities(def.soucis, priorites, done);
   const known = new Set(def.soucis.flatMap((s) => s.exercices.map((e) => e.id)));
   return {
     priorites,
     terminees,
-    exercices: [...done].filter((id) => known.has(id)).length,
+    exercices: [...done.keys()].filter((id) => known.has(id)).length,
     points: trainingPoints(terminees.length),
   };
 }
@@ -56,13 +62,13 @@ export function trainingBonus(def: PublicDefinition, assigned: readonly string[]
 /** Lignes lues par page : la base n'en rend pas plus de 1 000 à la fois (31 exercices × 32 élèves = 992). */
 const PAGE = 1000;
 
-/** Exercices faits de chaque élève pour l'éval. */
-async function fetchDone(assessmentId: string): Promise<Map<string, Set<string>>> {
-  const done = new Map<string, Set<string>>();
+/** Exercices faits de chaque élève pour l'éval, avec leur meilleur score. */
+async function fetchDone(assessmentId: string): Promise<Map<string, Map<string, number | null>>> {
+  const done = new Map<string, Map<string, number | null>>();
   for (let from = 0; ; from += PAGE) {
     const res = await supabase
       .from('remediation_progress')
-      .select('student_id, exercise_id')
+      .select('student_id, exercise_id, best_score')
       .eq('assessment_id', assessmentId)
       .eq('done', true)
       .order('student_id')
@@ -71,8 +77,8 @@ async function fetchDone(assessmentId: string): Promise<Map<string, Set<string>>
     if (res.error) throw res.error;
     const rows = res.data ?? [];
     for (const r of rows) {
-      if (!done.has(r.student_id)) done.set(r.student_id, new Set());
-      done.get(r.student_id)!.add(r.exercise_id);
+      if (!done.has(r.student_id)) done.set(r.student_id, new Map());
+      done.get(r.student_id)!.set(r.exercise_id, r.best_score === null ? null : Number(r.best_score));
     }
     if (rows.length < PAGE) return done;
   }
@@ -97,7 +103,7 @@ export async function fetchTrainingBonuses(assessment: { id: string; series_id: 
   for (const a of assignRes.data ?? []) {
     const def = publicDefinition(definitionFor(sets, assessment.id, versions.get(a.student_id) ?? null));
     if (!def) continue;
-    out.set(a.student_id, trainingBonus(def, a.soucis, done.get(a.student_id) ?? new Set()));
+    out.set(a.student_id, trainingBonus(def, a.soucis, done.get(a.student_id) ?? new Map()));
   }
   return out;
 }

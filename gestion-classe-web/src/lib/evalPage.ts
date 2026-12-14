@@ -9,6 +9,8 @@
  *    "progress" : fait et meilleur score, jamais une réponse), pour le professeur (bonus
  *    d'entraînement). Ce qui n'a pas pu partir (pas de réseau, exercices faits avant ce changement)
  *    repart à la visite suivante.
+ *  - Un exercice compte quand il est réussi (`isSucceeded`, eval-eleve/logic.ts), en autant d'essais
+ *    qu'il faut : c'est ce que montrent le compteur de chaque souci et la mention « Réussi ».
  *  - Lot 5 : la correction (le cours de correction de l'éval, au format téléphone) est lue à part,
  *    quand l'élève l'ouvre, par l'appel "correction" de la même fonction, derrière les mêmes verrous.
  *  - Lot 2 : quatre types d'exercices se font dans la page (qcm, vrai_faux, ordre, modele) ; les
@@ -18,7 +20,7 @@ import { supabase } from './supabase';
 import { seedSignedUrls } from './boardMedia';
 import type { CourseDoc } from './course/courseDoc';
 import {
-  EVAL_TOKEN, MAX_PROGRESS_ITEMS, PAGE_TYPES, isPageExercise, parseEvalView, type EvalView, type PublicExercise, type PublicSouci,
+  EVAL_TOKEN, MAX_PROGRESS_ITEMS, PAGE_TYPES, isPageExercise, isSucceeded, parseEvalView, type EvalView, type PublicExercise, type PublicSouci,
 } from '../../../supabase/functions/eval-eleve/logic';
 
 export { EVAL_TOKEN, type EvalView, type PublicExercise, type PublicSouci };
@@ -233,10 +235,16 @@ export function recordDone(progress: Progress, id: string, score?: number): Prog
   return { ...progress, [id]: best === undefined ? { done: true } : { done: true, best } };
 }
 
-/** Combien d'exercices faisables dans la page sont faits, sur combien. */
+/** L'exercice est réussi (il compte), d'après ce que le téléphone en sait. */
+export function exerciseSucceeded(exercise: PublicExercise, progress: Progress): boolean {
+  const entry = progress[exercise.id];
+  return isSucceeded(exercise, entry ? entry.best ?? null : undefined);
+}
+
+/** Combien d'exercices faisables dans la page sont réussis, sur combien. */
 export function souciProgress(souci: PublicSouci, progress: Progress): { done: number; total: number } {
   const page = souci.exercices.filter(isPageExercise);
-  return { done: page.filter((e) => progress[e.id]?.done).length, total: page.length };
+  return { done: page.filter((e) => exerciseSucceeded(e, progress)).length, total: page.length };
 }
 
 export function loadProgress(key: string): Progress {
@@ -261,22 +269,32 @@ export function saveProgress(key: string, progress: Progress): void {
 
 const EXERCISE_ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 
-/** Ajoute à la progression du téléphone les exercices que le serveur sait faits (autre téléphone). */
-export function mergeServerDone(progress: Progress, faits: readonly string[]): Progress {
-  const missing = faits.filter((id) => !progress[id]);
-  if (missing.length === 0) return progress;
-  const next = { ...progress };
-  for (const id of missing) next[id] = { done: true };
+/**
+ * Ajoute à la progression du téléphone ce que le serveur sait (autre téléphone) : les exercices
+ * faits, et parmi eux les réussis (meilleur score à 1 ; pour un modèle, « fait » suffit).
+ */
+export function mergeServerDone(progress: Progress, faits: readonly string[], reussis: readonly string[] = []): Progress {
+  const won = new Set(reussis);
+  let next = progress;
+  for (const id of new Set([...faits, ...reussis])) {
+    const local = progress[id];
+    if (local && (!won.has(id) || local.best === 1)) continue;
+    if (next === progress) next = { ...progress };
+    next[id] = won.has(id) ? { done: true, best: 1 } : { done: true };
+  }
   return next;
 }
 
 /**
- * Les exercices faits dans le téléphone que le serveur ne connaît pas encore (au plus un envoi),
- * parmi ceux de la page (`known` : un exercice retiré de la définition depuis ne repart pas).
+ * Les exercices faits dans le téléphone que le serveur ne connaît pas encore, ou qu'il ne sait pas
+ * réussis alors que le téléphone a un score de 1 (au plus un envoi), parmi ceux de la page
+ * (`known` : un exercice retiré de la définition depuis ne repart pas).
  */
-export function unsentItems(progress: Progress, faits: ReadonlySet<string>, known: ReadonlySet<string>): { id: string; score?: number }[] {
+export function unsentItems(
+  progress: Progress, faits: ReadonlySet<string>, known: ReadonlySet<string>, reussis: ReadonlySet<string> = new Set(),
+): { id: string; score?: number }[] {
   return Object.entries(progress)
-    .filter(([id]) => !faits.has(id) && known.has(id))
+    .filter(([id, p]) => known.has(id) && (!faits.has(id) || (p.best === 1 && !reussis.has(id))))
     .slice(0, MAX_PROGRESS_ITEMS)
     .map(([id, p]) => (p.best === undefined ? { id } : { id, score: p.best }));
 }

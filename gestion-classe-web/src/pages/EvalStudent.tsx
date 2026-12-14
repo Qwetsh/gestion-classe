@@ -7,7 +7,8 @@
  *
  * « Tes priorités » (trois soucis au plus) puis « Tous les exercices ». Ce que l'élève a fait est
  * gardé dans son téléphone, et chaque exercice terminé part au serveur (fait, meilleur score) pour
- * le professeur ; ce qui n'a pas pu partir repart à la visite suivante. « Ma correction » (lot 5) :
+ * le professeur ; ce qui n'a pas pu partir repart à la visite suivante. Un exercice compte quand il
+ * est réussi, en autant d'essais qu'il faut (compteur de chaque souci, bonus d'entraînement). « Ma correction » (lot 5) :
  * le cours de correction de l'éval au format téléphone, chargé quand l'élève ouvre la rubrique.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import { EvalExercise } from '../components/eval-eleve/EvalExercise';
 import { EvalCorrectionCard } from '../components/eval-eleve/EvalCorrectionCard';
 import { setSeededUrlsOnly } from '../lib/boardMedia';
 import {
-  EvalPageError, fetchEvalCorrection, fetchEvalView, isPageExercise, loadProgress, mergeServerDone, paperOnly, progressKey, recordDone, saveProgress, sections,
+  EvalPageError, exerciseSucceeded, fetchEvalCorrection, fetchEvalView, isPageExercise, loadProgress, mergeServerDone, paperOnly, progressKey, recordDone, saveProgress, sections,
   sendEvalProgress, souciIntro, souciProgress, tokenFromHash, unsentItems,
   type EvalCorrection, type EvalView, type OpenView, type Progress, type PublicSouci,
 } from '../lib/evalPage';
@@ -93,11 +94,12 @@ export function EvalStudent() {
     if (!view || view.state !== 'open' || !view.remediation || !key) return;
     canSend.current = true;
     const faits = view.faits ?? [];
-    const merged = mergeServerDone(loadProgress(key), faits);
+    const reussis = view.reussis ?? [];
+    const merged = mergeServerDone(loadProgress(key), faits, reussis);
     saveProgress(key, merged);
     setProgress(merged);
     const known = new Set(view.remediation.soucis.flatMap((s) => s.exercices.map((e) => e.id)));
-    send(unsentItems(merged, new Set(faits), known));
+    send(unsentItems(merged, new Set(faits), known, new Set(reussis)));
   }, [view, key, send]);
 
   const markDone = useCallback((id: string, score?: number) => {
@@ -170,6 +172,7 @@ export function OpenPage({ view, progress, onDone, unsent = false, loadCorrectio
           {view.remediation.trie && groups.priorites.length > 0 && (
             <>
               <h2 className="ee__h2">Tes priorités</h2>
+              <p className="ee__note">Un exercice compte quand il est réussi. Tu peux réessayer autant de fois que tu veux.</p>
               {groups.priorites.map((s, i) => (
                 <SouciCard key={s.cle} souci={s} rank={i + 1} open={i === 0} progress={progress} onDone={onDone} />
               ))}
@@ -236,7 +239,7 @@ function SouciCard({ souci, rank, open, progress, onDone }: {
           </div>
         )}
         {souci.exercices.filter(isPageExercise).map((e) => (
-          <EvalExercise key={e.id} exercise={e} done={!!progress[e.id]?.done} onDone={(score) => onDone(e.id, score)} />
+          <EvalExercise key={e.id} exercise={e} done={exerciseSucceeded(e, progress)} tried={!!progress[e.id]?.done} onDone={(score) => onDone(e.id, score)} />
         ))}
         {paper > 0 && (
           <p className="ee-paper">

@@ -209,17 +209,35 @@ export const isPageExercise = (e: PublicExercise): boolean => PAGE_TYPES.has(e.t
 export const BONUS_PER_PRIORITY = 0.5;
 export const BONUS_MAX = 1.5;
 
+/** Exercices faits d'un élève : meilleur score de 0 à 1, ou null pour un exercice sans score (modèle). */
+export type DoneScores = ReadonlyMap<string, number | null>;
+
 /**
- * Les priorités terminées : celles dont tous les exercices faisables sur la page sont faits, quel
- * que soit le score (on récompense l'effort). Une priorité sans exercice faisable sur la page ne
- * peut pas l'être. Seules les priorités de l'élève comptent : les autres exercices restent ouverts,
- * sans bonus.
+ * Un exercice compte quand il est réussi (décision de Thomas, 14/12/2026, après relecture : « fait
+ * quel que soit le score » se gagnait en cliquant au hasard). Réussi : tout juste, en autant
+ * d'essais qu'il faut (le meilleur score ne baisse jamais). Un modèle n'a pas de score : il compte
+ * dès que l'élève a comparé sa réponse. `best` absent : exercice pas encore fait.
  */
-export function finishedPriorities(soucis: readonly PublicSouci[], priorites: readonly string[], done: ReadonlySet<string>): string[] {
+export const isSucceeded = (e: PublicExercise, best: number | null | undefined): boolean =>
+  best !== undefined && (e.type === 'modele' || (best !== null && best >= 1));
+
+/** Les exercices réussis parmi ceux de la page, dans l'ordre de la définition. */
+export function succeededExercises(soucis: readonly PublicSouci[], done: DoneScores): string[] {
+  const out = new Set<string>();
+  for (const s of soucis) for (const e of s.exercices) if (isPageExercise(e) && isSucceeded(e, done.get(e.id))) out.add(e.id);
+  return [...out];
+}
+
+/**
+ * Les priorités terminées : celles dont tous les exercices faisables sur la page sont réussis
+ * (`isSucceeded`). Une priorité sans exercice faisable sur la page ne peut pas l'être. Seules les
+ * priorités de l'élève comptent : les autres exercices restent ouverts, sans bonus.
+ */
+export function finishedPriorities(soucis: readonly PublicSouci[], priorites: readonly string[], done: DoneScores): string[] {
   const byKey = new Map(soucis.map((s) => [s.cle, s]));
   return priorites.filter((k) => {
     const page = byKey.get(k)?.exercices.filter(isPageExercise) ?? [];
-    return page.length > 0 && page.every((e) => done.has(e.id));
+    return page.length > 0 && page.every((e) => isSucceeded(e, done.get(e.id)));
   });
 }
 
@@ -237,6 +255,8 @@ export type EvalView =
       remediation: null | { priorites: string[]; trie: boolean; soucis: PublicSouci[] };
       /** Exercices que le serveur sait faits par l'élève (rendus par "get" quand il y a des exercices). */
       faits?: string[];
+      /** Parmi eux, ceux qu'il a réussis (`isSucceeded`) : les seuls qui comptent pour le bonus. */
+      reussis?: string[];
     };
 
 const EXPIRED: EvalView = { state: 'expired' };
@@ -303,6 +323,7 @@ export function parseEvalView(raw: unknown): EvalView {
     correction: raw.correction === true,
     remediation,
     ...(Array.isArray(raw.faits) ? { faits: knownDone(raw.faits, remediation) } : {}),
+    ...(Array.isArray(raw.reussis) ? { reussis: knownDone(raw.reussis, remediation) } : {}),
   };
 }
 

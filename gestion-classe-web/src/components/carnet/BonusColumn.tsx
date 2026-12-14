@@ -68,7 +68,7 @@ export function useTrainingBonuses(userId: string, assessments: readonly Assessm
   return { saved, columns, save };
 }
 
-const TITLE = 'Bonus d’entraînement : 0,5 point par priorité terminée sur la page du QR (1,5 au plus), ajouté à la note dans la moyenne (20 au plus).';
+const TITLE = 'Bonus d’entraînement : 0,5 point par priorité terminée sur la page du QR, tous ses exercices réussis (1,5 au plus), ajouté à la note dans la moyenne (20 au plus).';
 
 export function BonusHeader({ assessment, style }: { assessment: Assessment; style: CSSProperties }) {
   return (

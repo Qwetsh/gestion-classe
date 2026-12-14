@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Bonus d'entraînement (demande de Thomas, 14/12/2026) : 0,5 point par priorité dont tous les
- * exercices faisables sur la page sont faits, 1,5 au plus. Définition d'exemple : « organes »
+ * exercices faisables sur la page sont réussis, 1,5 au plus. Définition d'exemple : « organes »
  * (3 exercices sur la page), « absorption » (3 exercices du livret papier seulement), « rediger »
  * (1 modèle), « plus-loin » (1 exercice, pour l'élève sans souci).
  */
@@ -28,43 +28,63 @@ vi.mock('../supabase', () => {
 import {
   BONUS_MAX, bonusCellText, fetchBonusColumns, fetchSavedBonuses, fetchTrainingBonuses, parseBonusCell, trainingBonus,
 } from '../trainingBonus';
-import { publicDefinition } from '../../../../supabase/functions/eval-eleve/logic';
+import { publicDefinition, succeededExercises } from '../../../../supabase/functions/eval-eleve/logic';
 
 const exemple: unknown = JSON.parse(readFileSync(new URL('./fixtures/remediation-exemple.json', import.meta.url), 'utf8'));
 const def = publicDefinition(exemple)!;
 const ORGANES = ['organes-1', 'organes-2', 'organes-3'];
+/** Exercices réussis (score 1) ; un modèle n'a pas de score. */
+const won = (ids: string[]): Map<string, number | null> => new Map(ids.map((id) => [id, id.startsWith('rediger') ? null : 1]));
 
 describe('bonus d’un élève', () => {
-  it('0,5 par priorité dont tous les exercices de la page sont faits', () => {
-    const b = trainingBonus(def, ['organes', 'rediger'], new Set([...ORGANES, 'rediger-1']));
+  it('0,5 par priorité dont tous les exercices de la page sont réussis', () => {
+    const b = trainingBonus(def, ['organes', 'rediger'], won([...ORGANES, 'rediger-1']));
     expect(b).toEqual({ priorites: ['organes', 'rediger'], terminees: ['organes', 'rediger'], exercices: 4, points: 1 });
   });
 
   it('une priorité à moitié faite ne compte pas', () => {
-    expect(trainingBonus(def, ['organes'], new Set(['organes-1', 'organes-2'])).points).toBe(0);
+    expect(trainingBonus(def, ['organes'], won(['organes-1', 'organes-2'])).points).toBe(0);
+  });
+
+  it('un exercice fait mais raté ne compte pas : cliquer au hasard ne rapporte rien', () => {
+    const rate = new Map<string, number | null>([['organes-1', 0], ['organes-2', 0.5], ['organes-3', 1]]);
+    expect(trainingBonus(def, ['organes'], rate)).toMatchObject({ terminees: [], exercices: 3, points: 0 });
+    expect(trainingBonus(def, ['organes'], new Map([...rate, ['organes-1', 1], ['organes-2', 1]])).points).toBe(0.5);
+  });
+
+  it('les exercices réussis rendus à la page : ceux qu’elle sait faire, score à 1 ou modèle fait', () => {
+    const done = new Map<string, number | null>([
+      ['organes-1', 1], ['organes-2', 0.75], ['rediger-1', null], ['absorption-1', 1], ['retire-1', 1],
+    ]);
+    expect(succeededExercises(def.soucis, done)).toEqual(['organes-1', 'rediger-1']);
+  });
+
+  it('un QCM envoyé sans score ne compte pas ; un modèle compte dès qu’il est fait', () => {
+    expect(trainingBonus(def, [], new Map([['plus-loin-1', null]])).points).toBe(0);
+    expect(trainingBonus(def, ['rediger'], new Map([['rediger-1', null]])).points).toBe(0.5);
   });
 
   it('seules les priorités comptent : les autres exercices faits ne rapportent rien', () => {
-    const b = trainingBonus(def, ['rediger'], new Set([...ORGANES, 'plus-loin-1']));
+    const b = trainingBonus(def, ['rediger'], won([...ORGANES, 'plus-loin-1']));
     expect(b.terminees).toEqual([]);
     expect(b.points).toBe(0);
     expect(b.exercices).toBe(4);
   });
 
   it('une priorité sans exercice faisable sur la page (livret papier) ne peut pas être terminée', () => {
-    expect(trainingBonus(def, ['absorption'], new Set(['absorption-1', 'absorption-2', 'absorption-3'])).points).toBe(0);
+    expect(trainingBonus(def, ['absorption'], won(['absorption-1', 'absorption-2', 'absorption-3'])).points).toBe(0);
   });
 
   it('l’élève sans souci a « Pour aller plus loin », qui compte comme une priorité', () => {
-    expect(trainingBonus(def, [], new Set(['plus-loin-1']))).toMatchObject({ priorites: ['plus-loin'], terminees: ['plus-loin'], points: 0.5 });
+    expect(trainingBonus(def, [], won(['plus-loin-1']))).toMatchObject({ priorites: ['plus-loin'], terminees: ['plus-loin'], points: 0.5 });
   });
 
   it('pas de liste de priorités : pas de bonus', () => {
-    expect(trainingBonus(def, null, new Set(ORGANES))).toMatchObject({ priorites: [], points: 0 });
+    expect(trainingBonus(def, null, won(ORGANES))).toMatchObject({ priorites: [], points: 0 });
   });
 
   it('1,5 au plus, et un exercice inconnu de la définition ne compte pas', () => {
-    const b = trainingBonus(def, ['organes', 'rediger', 'plus-loin'], new Set([...ORGANES, 'rediger-1', 'plus-loin-1', 'retire-1']));
+    const b = trainingBonus(def, ['organes', 'rediger', 'plus-loin'], won([...ORGANES, 'rediger-1', 'plus-loin-1', 'retire-1']));
     expect(b.points).toBe(BONUS_MAX);
     expect(b.exercices).toBe(5);
   });
@@ -75,16 +95,19 @@ describe('bonus des élèves d’une éval, lus en base', () => {
   const S1 = '33333333-3333-4333-8333-333333333331';
   const S2 = '33333333-3333-4333-8333-333333333332';
   const S3 = '33333333-3333-4333-8333-333333333333';
+  const S4 = '33333333-3333-4333-8333-333333333334';
 
   beforeEach(() => {
     server.ranges = [];
     server.tables = {
       remediation_sets: [{ assessment_id: A, series_id: null, subject_version: null, definition: exemple }],
-      remediation_assignments: [{ student_id: S1, soucis: ['organes'] }, { student_id: S2, soucis: [] }],
-      assessment_grades: [{ student_id: S1, subject_version: null }, { student_id: S2, subject_version: null }],
+      remediation_assignments: [{ student_id: S1, soucis: ['organes'] }, { student_id: S2, soucis: [] }, { student_id: S3, soucis: ['organes'] }],
+      assessment_grades: [{ student_id: S1, subject_version: null }, { student_id: S2, subject_version: null }, { student_id: S3, subject_version: null }],
       remediation_progress: [
-        ...ORGANES.map((exercise_id) => ({ student_id: S1, exercise_id })),
-        { student_id: S3, exercise_id: 'organes-1' },
+        ...ORGANES.map((exercise_id) => ({ student_id: S1, exercise_id, best_score: 1 })),
+        // S3 a tout fait, mais un exercice est raté : pas de bonus
+        ...ORGANES.map((exercise_id, i) => ({ student_id: S3, exercise_id, best_score: i === 0 ? 0 : 1 })),
+        { student_id: S4, exercise_id: 'organes-1', best_score: 1 },
       ],
     };
   });
@@ -93,7 +116,8 @@ describe('bonus des élèves d’une éval, lus en base', () => {
     const bonuses = await fetchTrainingBonuses({ id: A, series_id: null });
     expect(bonuses.get(S1)).toMatchObject({ terminees: ['organes'], points: 0.5 });
     expect(bonuses.get(S2)).toMatchObject({ priorites: ['plus-loin'], terminees: [], points: 0 });
-    expect(bonuses.has(S3)).toBe(false);
+    expect(bonuses.get(S3)).toMatchObject({ terminees: [], exercices: 3, points: 0 });
+    expect(bonuses.has(S4)).toBe(false);
   });
 
   it('lit les exercices faits par pages de 1 000', async () => {

@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
   bestScore, deriveToken, EVAL_TOKEN, evalView, finishedPriorities, knownExercises, MIN_SECRET_LENGTH, parseLinksRequest,
-  parseProgressItems, tokenHash, trainingPoints, isUuid, type EvalView,
+  parseProgressItems, succeededExercises, tokenHash, trainingPoints, isUuid, type DoneScores, type EvalView,
 } from "./logic.ts";
 import { mobileDoc } from "../version-mobile/rules.ts";
 import { imagePaths, ownedPaths } from "../classeur-eleve/release.ts";
@@ -40,8 +40,9 @@ import { imagePaths, ownedPaths } from "../classeur-eleve/release.ts";
  *      mêmes verrous que "get", exercices ouverts à l'élève seulement (les autres identifiants sont
  *      ignorés). Garde le fait et le meilleur score (0 à 1), jamais une réponse (remediation_progress).
  *      Recalcule le bonus d'entraînement de l'élève (training_bonuses, source "auto" : 0,5 par
- *      priorité terminée, 1,5 au plus, règle dans logic.ts), sauf si le professeur l'a changé à la
- *      main (source "manuel"). { state: "expired" | "pending" }, ou { state: "open", faits }.
+ *      priorité terminée, 1,5 au plus ; un exercice compte quand il est réussi, règle dans
+ *      logic.ts), sauf si le professeur l'a changé à la main (source "manuel").
+ *      { state: "expired" | "pending" }, ou { state: "open", faits, reussis }.
  *
  * Secret EVAL_ELEVE_SECRET (32 caractères au moins) à poser avant le premier déploiement :
  *   npx supabase secrets set EVAL_ELEVE_SECRET=<valeur aléatoire> --project-ref djodkjysovalpufgevrr
@@ -117,12 +118,13 @@ async function getView(sb: SupabaseClient, token: unknown): Promise<Response> {
   const link = await linkOf(sb, hash);
   if (!link) return json({ state: "expired" });
   const known = knownExercises(view.remediation);
-  const faits = [...(await doneOf(sb, link)).keys()].filter((id) => known.has(id));
-  return json({ ...view, faits });
+  const done = await doneOf(sb, link);
+  const faits = [...done.keys()].filter((id) => known.has(id));
+  return json({ ...view, faits, reussis: succeededExercises(view.remediation.soucis, done) });
 }
 
 /**
- * Bonus d'entraînement de l'élève (migration 112), recalculé d'après ses exercices faits. Une valeur
+ * Bonus d'entraînement de l'élève (migration 112), recalculé d'après ses exercices réussis. Une valeur
  * changée par le professeur (source "manuel") n'est jamais écrasée ; un bonus nul n'est écrit que
  * s'il en remplace un autre.
  */
@@ -130,7 +132,7 @@ async function updateBonus(
   sb: SupabaseClient,
   link: Link,
   remediation: NonNullable<Extract<EvalView, { state: "open" }>["remediation"]>,
-  done: ReadonlySet<string>,
+  done: DoneScores,
 ): Promise<void> {
   const points = trainingPoints(finishedPriorities(remediation.soucis, remediation.priorites, done).length);
   const current = must(await sb
@@ -181,9 +183,13 @@ async function recordProgress(sb: SupabaseClient, token: unknown, rawItems: unkn
     ));
     for (const it of items) done.set(it.id, done.has(it.id) ? bestScore(done.get(it.id)!, it.score) : it.score);
   }
-  await updateBonus(sb, link, view.remediation, new Set(done.keys()));
+  await updateBonus(sb, link, view.remediation, done);
   const known = knownExercises(view.remediation);
-  return json({ state: "open", faits: [...done.keys()].filter((id) => known.has(id)) });
+  return json({
+    state: "open",
+    faits: [...done.keys()].filter((id) => known.has(id)),
+    reussis: succeededExercises(view.remediation.soucis, done),
+  });
 }
 
 const BUCKET = "board-assets";
