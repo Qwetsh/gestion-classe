@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { deriveToken, EVAL_TOKEN, evalView, MIN_SECRET_LENGTH, parseLinksRequest, tokenHash, isUuid } from "./logic.ts";
+import { mobileDoc } from "../version-mobile/rules.ts";
+import { imagePaths, ownedPaths } from "../classeur-eleve/release.ts";
 
 /**
  * QR code personnel de la fiche de correction (PLAN_remediation_qr.md, lot 1).
@@ -10,7 +12,7 @@ import { deriveToken, EVAL_TOKEN, evalView, MIN_SECRET_LENGTH, parseLinksRequest
  * jamais dans une adresse envoyée à un serveur ; le navigateur le transmet ici dans le corps d'un
  * POST. La base n'en garde que l'empreinte (migration 108).
  *
- * Trois appels (POST, JSON) :
+ * Quatre appels (POST, JSON) :
  *  - { action: "get", token }                         → la page du QR. Trois réponses, toujours en
  *      200 : { state: "expired" } (jeton inconnu, expiré, coupé, éval ou élève supprimé : toutes
  *      identiques), { state: "pending" } (éval pas encore publiée ou corrections retenues),
@@ -21,9 +23,14 @@ import { deriveToken, EVAL_TOKEN, evalView, MIN_SECRET_LENGTH, parseLinksRequest
  *      faut, jamais avancée.
  *  - { action: "revoke", assessmentId } (professeur connecté) → « Couper les liens » de l'éval :
  *      { generation }. Tous les QR déjà imprimés répondent « plus valable ».
- *
- * La correction elle-même (page mobile du cours de correction) viendra au lot 5, par un appel
- * "correction" de cette même fonction, derrière les mêmes verrous.
+ *  - { action: "correction", token } (lot 5) → le cours de correction de l'éval, au format
+ *      téléphone : mêmes verrous que "get", relus à chaque appel. { state: "expired" | "pending" },
+ *      ou { state: "open", correction: null } (pas de cours de correction rattaché), ou
+ *      { state: "open", correction: { title, doc, images } }. Du cours ne sort que ce que sort la
+ *      version téléphone d'un QR (version-mobile/rules.ts, mobileDoc) : ni écrans du tableau, ni
+ *      zones d'écriture, ni notes du professeur, ni conseils de notation. Les images sont des
+ *      adresses signées de courte durée. Ce chemin est le seul par lequel un QR ouvre une
+ *      correction (exception écrite à la règle du 25/11/2026, PLAN_remediation_qr.md § 4.5).
  *
  * Secret EVAL_ELEVE_SECRET (32 caractères au moins) à poser avant le premier déploiement :
  *   npx supabase secrets set EVAL_ELEVE_SECRET=<valeur aléatoire> --project-ref djodkjysovalpufgevrr
@@ -68,6 +75,54 @@ async function getView(sb: SupabaseClient, token: unknown): Promise<Response> {
   if (typeof token !== "string" || !EVAL_TOKEN.test(token)) return json({ state: "expired" });
   const raw = must(await sb.rpc("_eval_link_get", { p_token_hash: await tokenHash(token) }));
   return json(evalView(raw));
+}
+
+const BUCKET = "board-assets";
+/** Durée de vie des adresses d'images : le temps de lire la correction (la page se relit au-delà). */
+const SIGNED_URL_TTL = 60 * 60 * 6;
+
+async function getCorrection(sb: SupabaseClient, token: unknown): Promise<Response> {
+  if (typeof token !== "string" || !EVAL_TOKEN.test(token)) return json({ state: "expired" });
+  const hash = await tokenHash(token);
+  // Les verrous de l'éval, exactement comme la page : publiée, onglet Notes ouvert, corrections libérées
+  const view = evalView(must(await sb.rpc("_eval_link_get", { p_token_hash: hash })));
+  if (view.state !== "open") return json({ state: view.state });
+  const none = json({ state: "open", correction: null });
+  if (!view.correction) return none;
+
+  const link = must(await sb
+    .from("assessment_student_links")
+    .select("assessment_id, user_id")
+    .eq("token_hash", hash)
+    .maybeSingle()) as { assessment_id: unknown; user_id: unknown } | null;
+  if (!link || !isUuid(link.assessment_id) || !isUuid(link.user_id)) return json({ state: "expired" });
+  const assessment = must(await sb
+    .from("written_assessments")
+    .select("library_correction_board_id")
+    .eq("id", link.assessment_id)
+    .eq("user_id", link.user_id)
+    .eq("is_deleted", false)
+    .maybeSingle()) as { library_correction_board_id: unknown } | null;
+  const boardId = assessment?.library_correction_board_id;
+  if (!isUuid(boardId)) return none;
+  // Le cours doit appartenir au professeur de l'éval
+  const board = must(await sb
+    .from("boards")
+    .select("title, doc")
+    .eq("id", boardId)
+    .eq("user_id", link.user_id)
+    .maybeSingle()) as { title: unknown; doc: unknown } | null;
+  if (!board) return none;
+  const doc = mobileDoc(board.doc, "qr");
+  if (!doc) return none;
+
+  const images: Record<string, string> = {};
+  const paths = ownedPaths(imagePaths(doc.content), link.user_id);
+  if (paths.length > 0) {
+    const signed = must(await sb.storage.from(BUCKET).createSignedUrls(paths, SIGNED_URL_TTL));
+    for (const s of signed ?? []) if (s.path && s.signedUrl) images[s.path] = s.signedUrl;
+  }
+  return json({ state: "open", correction: { title: typeof board.title === "string" ? board.title : "", doc, images } });
 }
 
 async function issueLinks(sb: SupabaseClient, userId: string, body: Record<string, unknown>): Promise<Response> {
@@ -142,6 +197,8 @@ serve(async (req: Request) => {
     switch (body.action) {
       case "get":
         return await getView(sb, body.token);
+      case "correction":
+        return await getCorrection(sb, body.token);
       case "links":
       case "revoke": {
         const userId = await currentTeacher(sb, req);

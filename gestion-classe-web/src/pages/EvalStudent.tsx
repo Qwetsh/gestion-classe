@@ -6,13 +6,16 @@
  * ne rend jamais la note (elle est sur la feuille, et derrière le code de l'élève dans /eleve).
  *
  * Lecture seule : « Tes priorités » (trois soucis au plus) puis « Tous les exercices ». Ce que
- * l'élève a fait reste dans son téléphone. La correction elle-même viendra au lot 5.
+ * l'élève a fait reste dans son téléphone. « Ma correction » (lot 5) : le cours de correction de
+ * l'éval au format téléphone, chargé quand l'élève ouvre la rubrique.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { EvalExercise } from '../components/eval-eleve/EvalExercise';
+import { EvalCorrectionCard } from '../components/eval-eleve/EvalCorrectionCard';
+import { setSeededUrlsOnly } from '../lib/boardMedia';
 import {
-  EvalPageError, fetchEvalView, isPageExercise, loadProgress, paperOnly, progressKey, recordDone, saveProgress, sections, souciIntro, souciProgress, tokenFromHash,
-  type EvalView, type OpenView, type Progress, type PublicSouci,
+  EvalPageError, fetchEvalCorrection, fetchEvalView, isPageExercise, loadProgress, paperOnly, progressKey, recordDone, saveProgress, sections, souciIntro, souciProgress, tokenFromHash,
+  type EvalCorrection, type EvalView, type OpenView, type Progress, type PublicSouci,
 } from '../lib/evalPage';
 import '../styles/eval-eleve.css';
 
@@ -45,6 +48,14 @@ export function EvalStudent() {
     document.title = 'Ma correction';
     return () => { for (const meta of metas) meta.remove(); document.title = before; };
   }, []);
+
+  // Seules les adresses d'images fournies par le serveur servent (comme la version couleur des QR)
+  useEffect(() => {
+    setSeededUrlsOnly(true);
+    return () => setSeededUrlsOnly(false);
+  }, []);
+
+  const loadCorrection = useCallback(() => fetchEvalCorrection(token ?? ''), [token]);
 
   useEffect(() => {
     // Jeton absent ou mal formé (adresse recopiée à la main) : même message qu'un lien qui ne vaut plus, sans appel
@@ -93,14 +104,20 @@ export function EvalStudent() {
           </p>
         )}
         {loaded.kind === 'view' && loaded.view.state === 'open' && (
-          <OpenPage view={loaded.view} progress={progress} onDone={markDone} />
+          <OpenPage view={loaded.view} progress={progress} onDone={markDone} loadCorrection={token ? loadCorrection : undefined} />
         )}
       </div>
     </div>
   );
 }
 
-export function OpenPage({ view, progress, onDone }: { view: OpenView; progress: Progress; onDone: (id: string, score?: number) => void }) {
+export function OpenPage({ view, progress, onDone, loadCorrection }: {
+  view: OpenView;
+  progress: Progress;
+  onDone: (id: string, score?: number) => void;
+  /** Lecture de la correction (lot 5) ; absente, la rubrique « Ma correction » n'apparaît pas. */
+  loadCorrection?: () => Promise<EvalCorrection>;
+}) {
   const groups = view.remediation ? sections(view.remediation) : null;
   const date = formatDate(view.evaluation.date);
   return (
@@ -109,6 +126,8 @@ export function OpenPage({ view, progress, onDone }: { view: OpenView; progress:
         <h1 className="ee__hello">{view.prenom ? `Bonjour ${view.prenom}` : 'Bonjour'}</h1>
         <p className="ee__eval">{[view.evaluation.nom, date].filter(Boolean).join(' · ')}</p>
       </div>
+
+      {view.correction && loadCorrection && <EvalCorrectionCard load={loadCorrection} />}
 
       {!view.remediation || !groups ? (
         <p className="ee__message">Pas d’exercices pour cette évaluation pour l’instant.</p>
