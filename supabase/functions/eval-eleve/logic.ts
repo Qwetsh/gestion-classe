@@ -198,6 +198,34 @@ export function priorities(def: PublicDefinition, assigned: readonly string[] | 
   return { priorites: list, trie: true };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Bonus d'entraînement (demande de Thomas, 14/12/2026)
+// ---------------------------------------------------------------------------------------------
+
+/** Les types d'exercices que la page du QR sait faire faire (lot 2) ; les autres restent sur le livret. */
+export const PAGE_TYPES = new Set(['qcm', 'vrai_faux', 'ordre', 'modele']);
+export const isPageExercise = (e: PublicExercise): boolean => PAGE_TYPES.has(e.type);
+
+export const BONUS_PER_PRIORITY = 0.5;
+export const BONUS_MAX = 1.5;
+
+/**
+ * Les priorités terminées : celles dont tous les exercices faisables sur la page sont faits, quel
+ * que soit le score (on récompense l'effort). Une priorité sans exercice faisable sur la page ne
+ * peut pas l'être. Seules les priorités de l'élève comptent : les autres exercices restent ouverts,
+ * sans bonus.
+ */
+export function finishedPriorities(soucis: readonly PublicSouci[], priorites: readonly string[], done: ReadonlySet<string>): string[] {
+  const byKey = new Map(soucis.map((s) => [s.cle, s]));
+  return priorites.filter((k) => {
+    const page = byKey.get(k)?.exercices.filter(isPageExercise) ?? [];
+    return page.length > 0 && page.every((e) => done.has(e.id));
+  });
+}
+
+/** Points de bonus : 0,5 par priorité terminée, 1,5 au plus. */
+export const trainingPoints = (finished: number): number => Math.min(BONUS_MAX, finished * BONUS_PER_PRIORITY);
+
 export type EvalView =
   | { state: 'expired' }
   | { state: 'pending' }

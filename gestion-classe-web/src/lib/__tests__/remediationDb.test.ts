@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deriveToken, evalView, tokenHash } from '../../../../supabase/functions/eval-eleve/logic';
 
-// Migration 108 (QR code personnel de la fiche de correction, lot 1) essayée dans une vraie base
+// Migrations 108 (QR code personnel de la fiche de correction, lot 1) et 112 (bonus d'entraînement) essayées dans une vraie base
 // PostgreSQL en mémoire (PGlite) : rien ne touche la production. Le socle (fixtures/socle-espace-eleve.sql)
 // reprend les colonnes utiles ; get_student_grades, resolve_student_code et is_real_account sont lues
 // dans leurs fichiers de migration, identiques à la production.
@@ -137,11 +137,13 @@ beforeAll(async () => {
   await db.exec(functionSql('093_assessment_activity_and_raise_only.sql', 'get_student_grades'));
   await db.query(`insert into auth.users (id) values ($1), ($2)`, [TEACHER_A, TEACHER_B]);
   await db.exec(read('../../../../supabase-migrations/108_remediation_qr.sql'));
+  await db.exec(read('../../../../supabase-migrations/112_training_bonus.sql'));
 }, 60_000);
 
-describe('la migration 108', () => {
-  it('se rejoue sans erreur', async () => {
+describe('les migrations 108 et 112', () => {
+  it('se rejouent sans erreur', async () => {
     await db.exec(read('../../../../supabase-migrations/108_remediation_qr.sql'));
+    await db.exec(read('../../../../supabase-migrations/112_training_bonus.sql'));
   });
 });
 
@@ -472,5 +474,67 @@ describe('sécurité par ligne : six enseignants dans la même base', () => {
     await expect(set(s.assessmentId, null, '[1]')).rejects.toThrow(/check constraint/);
     await set(s.assessmentId, null, exemple);
     await expect(set(s.assessmentId, null, exemple)).rejects.toThrow(/duplicate key/);
+  });
+});
+
+describe('bonus d\'entraînement (112)', () => {
+  const setBonus = (s: Scenario, points: number, source = 'auto') => db.query(
+    `insert into training_bonuses (assessment_id, student_id, user_id, points, source) values ($1, $2, $3, $4, $5)
+     on conflict (assessment_id, student_id) do update set points = excluded.points, source = excluded.source`,
+    [s.assessmentId, s.studentId, s.teacher, points, source],
+  );
+  const bonusSeen = async (s: Scenario) => {
+    const g = (await one<{ g: { assessments?: Record<string, unknown>[] } }>(`select get_student_grades($1, $2) as g`, [s.code, s.studentId])).g;
+    return (g.assessments ?? []).find((a) => a.id === s.assessmentId)?.training_bonus;
+  };
+
+  it('l\'espace élève reçoit le bonus avec la note validée, jamais avec un brouillon', async () => {
+    const s = await scenario();
+    expect(await bonusSeen(s)).toBe(0);
+    await setBonus(s, 1.5);
+    expect(await bonusSeen(s)).toBe(1.5);
+    const draft = await scenario({ validated: false });
+    await setBonus(draft, 1);
+    expect(await bonusSeen(draft)).toBeNull();
+    // Un bonus écrit pour un autre professeur que celui de l'éval n'est pas montré
+    const other = await scenario();
+    await db.query(`insert into training_bonuses (assessment_id, student_id, user_id, points, source) values ($1, $2, $3, 1, 'auto')`,
+      [other.assessmentId, other.studentId, TEACHER_B]);
+    expect(await bonusSeen(other)).toBe(0);
+  });
+
+  it('un professeur ne lit et n\'écrit que ses bonus, depuis un vrai compte', async () => {
+    const a = await scenario({ teacher: TEACHER_A });
+    const b = await scenario({ teacher: TEACHER_B });
+    await setBonus(a, 0.5);
+    const count = async (assessmentId: string) => Number((await one<{ n: number }>(`select count(*)::int as n from training_bonuses where assessment_id = $1`, [assessmentId])).n);
+    expect(await asUser(TEACHER_B, () => count(a.assessmentId))).toBe(0);
+    expect(await asUser(TEACHER_A, () => count(a.assessmentId))).toBe(1);
+    await expect(asUser(null, () => db.query(`select 1 from training_bonuses`), { role: 'anon' })).rejects.toThrow(/permission denied/);
+
+    const write = (assessmentId: string, studentId: string) => db.query(
+      `insert into training_bonuses (assessment_id, student_id, user_id, points, source) values ($1, $2, auth.uid(), 1, 'manuel')
+       on conflict (assessment_id, student_id) do update set points = excluded.points, source = excluded.source`, [assessmentId, studentId],
+    );
+    await expect(asUser(TEACHER_A, () => write(b.assessmentId, b.studentId))).rejects.toThrow(/row-level security/);
+    await expect(asUser(TEACHER_A, () => write(a.assessmentId, b.studentId))).rejects.toThrow(/row-level security/);
+    await expect(asUser(TEACHER_A, () => write(a.assessmentId, a.studentId), { anonymous: true })).rejects.toThrow(/row-level security/);
+    await asUser(TEACHER_A, () => write(a.assessmentId, a.studentId));
+    expect((await one<{ source: string }>(`select source from training_bonuses where assessment_id = $1`, [a.assessmentId])).source).toBe('manuel');
+
+    const changed = await asUser(TEACHER_B, () => db.query(`update training_bonuses set points = 20 where assessment_id = $1`, [a.assessmentId]));
+    expect(changed.affectedRows ?? 0).toBe(0);
+    const removed = await asUser(TEACHER_B, () => db.query(`delete from training_bonuses where assessment_id = $1`, [a.assessmentId]));
+    expect(removed.affectedRows ?? 0).toBe(0);
+    const own = await asUser(TEACHER_A, () => db.query(`delete from training_bonuses where assessment_id = $1`, [a.assessmentId]));
+    expect(own.affectedRows).toBe(1);
+  });
+
+  it('contrôle les points et la source', async () => {
+    const s = await scenario();
+    for (const [points, source] of [[-0.5, 'auto'], [20.5, 'auto'], [1, 'autre']] as const) {
+      await expect(setBonus(s, points, source), `${points} ${source}`).rejects.toThrow(/check constraint/);
+    }
+    await setBonus(s, 20, 'manuel');
   });
 });

@@ -14,16 +14,19 @@
  *  - Un élève sans liste de priorités (rattrapage, copie corrigée hors Correcteur) n'a pas de bonus
  *    calculé.
  *
+ * La règle est dans eval-eleve/logic.ts (finishedPriorities, trainingPoints) : la fonction serveur
+ * s'en sert pour écrire le bonus (training_bonuses, source 'auto') à chaque exercice terminé, et le
+ * carnet pour le recalculer quand le professeur efface sa propre valeur.
  * Les exercices faits viennent de `remediation_progress`, écrite par la fonction serveur eval-eleve
  * (appel "progress" de la page du QR) ; le professeur la lit avec ses droits.
  */
 import { supabase } from './supabase';
-import { priorities, publicDefinition, type PublicDefinition } from '../../../supabase/functions/eval-eleve/logic';
+import {
+  finishedPriorities, priorities, publicDefinition, trainingPoints, type PublicDefinition,
+} from '../../../supabase/functions/eval-eleve/logic';
 import { definitionFor, fetchRemediationSets } from './correctionQr';
-import { isPageExercise } from './evalPage';
 
-export const BONUS_PER_PRIORITY = 0.5;
-export const BONUS_MAX = 1.5;
+export { BONUS_MAX, BONUS_PER_PRIORITY } from '../../../supabase/functions/eval-eleve/logic';
 
 export interface TrainingBonus {
   /** Priorités de l'élève, dans l'ordre (clés des soucis). */
@@ -39,17 +42,13 @@ export interface TrainingBonus {
 /** Bonus d'un élève, d'après la définition qui s'applique à lui, sa liste de priorités et ses exercices faits. */
 export function trainingBonus(def: PublicDefinition, assigned: readonly string[] | null, done: ReadonlySet<string>): TrainingBonus {
   const { priorites } = priorities(def, assigned);
-  const byKey = new Map(def.soucis.map((s) => [s.cle, s]));
-  const terminees = priorites.filter((k) => {
-    const page = byKey.get(k)?.exercices.filter(isPageExercise) ?? [];
-    return page.length > 0 && page.every((e) => done.has(e.id));
-  });
+  const terminees = finishedPriorities(def.soucis, priorites, done);
   const known = new Set(def.soucis.flatMap((s) => s.exercices.map((e) => e.id)));
   return {
     priorites,
     terminees,
     exercices: [...done].filter((id) => known.has(id)).length,
-    points: Math.min(BONUS_MAX, terminees.length * BONUS_PER_PRIORITY),
+    points: trainingPoints(terminees.length),
   };
 }
 

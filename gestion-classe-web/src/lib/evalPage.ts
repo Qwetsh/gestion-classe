@@ -17,7 +17,9 @@
 import { supabase } from './supabase';
 import { seedSignedUrls } from './boardMedia';
 import type { CourseDoc } from './course/courseDoc';
-import { EVAL_TOKEN, MAX_PROGRESS_ITEMS, parseEvalView, type EvalView, type PublicExercise, type PublicSouci } from '../../../supabase/functions/eval-eleve/logic';
+import {
+  EVAL_TOKEN, MAX_PROGRESS_ITEMS, PAGE_TYPES, isPageExercise, parseEvalView, type EvalView, type PublicExercise, type PublicSouci,
+} from '../../../supabase/functions/eval-eleve/logic';
 
 export { EVAL_TOKEN, type EvalView, type PublicExercise, type PublicSouci };
 
@@ -99,9 +101,8 @@ export async function fetchEvalCorrection(token: string): Promise<EvalCorrection
 // Mise en page
 // ---------------------------------------------------------------------------------------------
 
-/** Les types d'exercices que la page sait faire faire (lot 2). */
-export const PAGE_TYPES = new Set(['qcm', 'vrai_faux', 'ordre', 'modele']);
-export const isPageExercise = (e: PublicExercise): boolean => PAGE_TYPES.has(e.type);
+// Les types d'exercices que la page sait faire faire (lot 2) : définis avec le calcul du bonus.
+export { PAGE_TYPES, isPageExercise };
 
 /** Les soucis en deux groupes : les priorités de l'élève, dans l'ordre, puis tous les autres. */
 export function sections(remediation: NonNullable<OpenView['remediation']>): { priorites: PublicSouci[]; autres: PublicSouci[] } {
