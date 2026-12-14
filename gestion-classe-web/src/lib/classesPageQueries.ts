@@ -212,3 +212,12 @@ export async function fetchSeatGrades(
     rules,
   );
 }
+
+/** Nouveau pseudo d'un élève. Partagé, il passe aussi chez les collègues du collège (migration 114). */
+export async function renameStudent(studentId: string, pseudo: string): Promise<void> {
+  const { error } = await supabase
+    .from('students')
+    .update({ pseudo, updated_at: new Date().toISOString() })
+    .eq('id', studentId);
+  if (error) throw error;
+}

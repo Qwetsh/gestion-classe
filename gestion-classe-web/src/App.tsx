@@ -15,6 +15,7 @@ import {
   Sessions,
   SessionDetail,
   Journal,
+  MySchool,
   GroupSessions,
   TpTemplates,
   DevPanel,
@@ -136,6 +137,14 @@ function App() {
           element={
             <ProtectedRoute>
               <Journal />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/college"
+          element={
+            <ProtectedRoute>
+              <MySchool />
             </ProtectedRoute>
           }
         />

@@ -1,0 +1,44 @@
+/* Page « Mon collège » et bandeau de l'accueil (collèges partagés, lot F). */
+
+.college-page { max-width: 880px; margin: 0 auto; padding: 24px 20px 48px; display: flex; flex-direction: column; gap: 20px; }
+.college-page__lead { color: var(--text-muted); font-size: 14px; margin: 4px 0 0; }
+
+.college-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.college-card h2 { font-size: 16px; font-weight: 600; margin: 0; color: var(--text); }
+.college-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.college-muted { color: var(--text-muted); font-size: 13px; margin: 0; }
+.college-note { background: var(--indigo-soft); color: var(--indigo-ink); border-radius: 10px; padding: 10px 14px; font-size: 13px; margin: 0; }
+.college-warn { background: var(--neg-soft); color: var(--neg); border-radius: 10px; padding: 10px 14px; font-size: 13px; margin: 0; }
+
+.college-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.college-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.college-field input, .college-field select {
+  font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: 8px; padding: 8px 10px;
+}
+.college-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.college-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.college-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.college-row:first-child { border-top: none; }
+.college-row__main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.college-row__title { font-size: 14px; font-weight: 500; color: var(--text); }
+.college-row__sub { font-size: 12px; color: var(--text-muted); }
+.college-tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--indigo-soft); color: var(--indigo-ink); margin-left: 6px; vertical-align: middle; }
+.college-tag--wait { background: var(--surface-3); color: var(--text-muted); }
+
+.college-picker { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow: auto; }
+.college-picker label { display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 14px; color: var(--text); border-radius: 6px; cursor: pointer; }
+.college-picker label:hover { background: var(--surface-3); }
+.college-picker label.is-off { color: var(--text-dim); cursor: default; }
+
+.college-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: var(--indigo-soft); color: var(--indigo-ink); border-radius: 12px; padding: 12px 16px; margin: 0 0 16px; font-size: 14px; }
+.college-banner__text { min-width: 0; }
+
+@media print {
+  body * { visibility: hidden; }
+  .college-print, .college-print * { visibility: visible; }
+  .college-print { position: absolute; inset: 0; padding: 0; border: none; }
+  .college-print .no-print { display: none; }
+}

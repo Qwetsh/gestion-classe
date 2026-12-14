@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchStudentAppreciations, type BulletinAppreciation } from '../lib/bulletinAppreciationsQueries';
+import { fetchSharedWith, sharedWithLabel } from '../lib/schoolQueries';
 import { CategoryIcon } from './rewards/CategoryIcon';
 import { MoreMenu, type MoreMenuItem } from './MoreMenu';
 import { classTone } from '../lib/classColors';
@@ -224,6 +225,16 @@ export function StudentDetailModal({
       .catch(() => { /* bloc masqué si la lecture échoue */ });
     return () => { cancelled = true; };
   }, [student.id]);
+  // Collègues du collège qui ont aussi cet élève (migration 115) : « Partagé avec : SVT, Français »
+  const [sharedWith, setSharedWith] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    setSharedWith('');
+    fetchSharedWith([student.id])
+      .then((m) => { if (!cancelled) setSharedWith(sharedWithLabel(m.get(student.id) ?? [])); })
+      .catch(() => { /* mention masquée si la lecture échoue */ });
+    return () => { cancelled = true; };
+  }, [student.id]);
   const hasBars = bars.some((b) => b.participation > 0 || b.malus > 0 || b.absent);
   const maxParticipation = Math.max(1, ...bars.map((b) => b.participation));
 
@@ -277,6 +288,11 @@ export function StudentDetailModal({
           </select>
           {student.student_code && (
             <span className="rf-fiche__code" title="Code de connexion à l'espace élève">{student.student_code}</span>
+          )}
+          {sharedWith && (
+            <span className="rf-fiche__tag" title="Collègues de ton collège qui ont aussi cet élève : même code, même pseudo">
+              Partagé avec : {sharedWith}
+            </span>
           )}
           {ACCOMMODATION_DEFS.filter((def) => student[def.key]).map((def) => (
             <span key={def.key} className="rf-fiche__tag" title={def.title}>{def.label}</span>

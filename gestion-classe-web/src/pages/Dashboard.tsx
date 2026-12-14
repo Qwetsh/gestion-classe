@@ -12,6 +12,7 @@ import { HomeEditBar } from '../components/home/HomeEditBar';
 import { HOME_MODULE_IDS } from '../components/home/homeModules';
 import { initHomeLayout, setEditing, useHomeLayoutStore } from '../components/home/homeLayoutStore';
 import { formatDayFr, formatTime, isSameDay } from '../components/home/homeHelpers';
+import { SchoolHomeNotice } from '../components/school/SchoolHomeNotice';
 import '../styles/refonte-accueil.css';
 
 /**
@@ -80,6 +81,8 @@ function HomeContent() {
           </p>
         )}
       </div>
+
+      {!editing && <SchoolHomeNotice />}
 
       {editing && <HomeEditBar layout={layout} />}
 

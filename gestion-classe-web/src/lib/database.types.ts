@@ -3252,6 +3252,44 @@ export type Database = {
           },
         ]
       }
+      student_code_changes: {
+        Row: {
+          changed_at: string
+          id: string
+          new_code: string
+          old_code: string
+          reason: string
+          student_id: string
+          user_id: string
+        }
+        Insert: {
+          changed_at?: string
+          id?: string
+          new_code: string
+          old_code: string
+          reason: string
+          student_id: string
+          user_id: string
+        }
+        Update: {
+          changed_at?: string
+          id?: string
+          new_code?: string
+          old_code?: string
+          reason?: string
+          student_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_code_changes_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_connections: {
         Row: {
           connected_at: string
@@ -4224,6 +4262,75 @@ export type Database = {
     Views: {
     }
     Functions: {
+      approve_school_member: { Args: { p_user_id: string }; Returns: undefined }
+      create_school: {
+        Args: { p_city: string; p_display_name: string; p_name: string; p_subject: string; p_uai: string }
+        Returns: string
+      }
+      dismiss_school_promotion: { Args: never; Returns: undefined }
+      get_my_school: { Args: never; Returns: Json }
+      import_school_students: {
+        Args: { p_identity_ids: string[]; p_target_class_id: string }
+        Returns: Json
+      }
+      join_school: {
+        Args: { p_display_name: string; p_school_id: string; p_subject: string }
+        Returns: undefined
+      }
+      link_class_to_school_class: {
+        Args: { p_class_id: string; p_new_name?: string; p_school_class_id?: string; p_school_year?: string }
+        Returns: string
+      }
+      list_school_class_students: {
+        Args: { p_school_class_id: string }
+        Returns: {
+          already_mine: boolean
+          gender: string
+          has_pai: boolean
+          has_pap: boolean
+          has_ppre: boolean
+          identity_id: string
+          pseudo: string
+        }[]
+      }
+      list_school_classes: {
+        Args: { p_school_year?: string }
+        Returns: {
+          id: string
+          mine: boolean
+          name: string
+          school_year: string
+          student_count: number
+          teachers: string[]
+        }[]
+      }
+      remove_school_member: {
+        Args: { p_force?: boolean; p_user_id?: string }
+        Returns: Json
+      }
+      search_schools: {
+        Args: { p_query?: string }
+        Returns: {
+          city: string
+          id: string
+          member_count: number
+          name: string
+          uai: string
+          verified: boolean
+        }[]
+      }
+      student_shared_with: {
+        Args: { p_student_ids: string[] }
+        Returns: {
+          display_name: string
+          student_id: string
+          subject: string
+        }[]
+      }
+      update_my_school_profile: {
+        Args: { p_display_name: string; p_subject: string }
+        Returns: undefined
+      }
       assign_unnamed_copy: {
         Args: { p_copy_id: string; p_student_id: string }
         Returns: number

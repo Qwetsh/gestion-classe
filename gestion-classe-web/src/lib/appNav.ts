@@ -44,6 +44,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { path: '/vision-eleve', label: 'Vision élève', icon: 'phone' },
     { path: '/sessions', label: 'Séances', icon: 'sessions' },
     { path: '/cahier-de-texte', label: 'Cahier de texte', icon: 'journal' },
+    { path: '/college', label: 'Mon collège', icon: 'school' },
     { path: '/analytics', label: 'Analyses', icon: 'analytics' },
   ] },
   { id: 'evaluations', label: 'Évaluations', short: 'Évals', icon: 'evaluations', pages: [
