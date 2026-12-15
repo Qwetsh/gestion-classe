@@ -47,7 +47,9 @@ export function SchoolStudentPicker({ schoolClass, targets, onClose, onImported 
   }, [schoolClass.id, toast]);
 
   const available = (students ?? []).filter((s) => !s.alreadyMine);
-  const lookalike = (s: SchoolClassStudent) => !s.alreadyMine && inClass.has(pseudoKey(s.pseudo));
+  /** Déjà chez moi (les miens, ou récupérés avant) : comptés, pas listés, pour ne pas les confondre. */
+  const mine = (students ?? []).length - available.length;
+  const lookalike = (s: SchoolClassStudent) => inClass.has(pseudoKey(s.pseudo));
   const safe = available.filter((s) => !lookalike(s));
   const lookalikes = available.length - safe.length;
   const allChecked = safe.length > 0 && safe.every((s) => checked.has(s.identityId));
@@ -101,8 +103,12 @@ export function SchoolStudentPicker({ schoolClass, targets, onClose, onImported 
         )}
         {students === null ? (
           <p className="college-muted">Chargement…</p>
-        ) : students.length === 0 ? (
-          <p className="college-muted">Aucun élève chez tes collègues pour cette classe.</p>
+        ) : available.length === 0 ? (
+          <p className="college-muted">
+            {students.length === 0
+              ? 'Aucun élève chez tes collègues pour cette classe.'
+              : 'Tous les élèves de cette classe sont déjà chez toi.'}
+          </p>
         ) : (
           <>
             {lookalikes > 0 && (
@@ -112,22 +118,19 @@ export function SchoolStudentPicker({ schoolClass, targets, onClose, onImported 
                 le rapprochement des doublons existants se fera à part.
               </p>
             )}
-            {available.length > 0 && (
-              <div className="college-actions">
-                <button className="btn btn--ghost" onClick={() => setChecked(allChecked ? new Set() : new Set(safe.map((s) => s.identityId)))}>
-                  {allChecked ? 'Tout décocher' : 'Tout cocher'}
-                </button>
-                <span className="college-muted">{checked.size} sur {available.length}</span>
-              </div>
-            )}
+            <div className="college-actions">
+              <button className="btn btn--ghost" onClick={() => setChecked(allChecked ? new Set() : new Set(safe.map((s) => s.identityId)))}>
+                {allChecked ? 'Tout décocher' : 'Tout cocher'}
+              </button>
+              <span className="college-muted">
+                {checked.size} sur {available.length}{mine > 0 ? ` · ${mine} déjà chez toi` : ''}
+              </span>
+            </div>
             <div className="college-picker">
-              {students.map((s) => (
-                <label key={s.identityId} className={s.alreadyMine ? 'is-off' : ''}>
-                  <input type="checkbox" disabled={s.alreadyMine}
-                    checked={s.alreadyMine || checked.has(s.identityId)}
-                    onChange={() => toggle(s.identityId)} />
+              {available.map((s) => (
+                <label key={s.identityId}>
+                  <input type="checkbox" checked={checked.has(s.identityId)} onChange={() => toggle(s.identityId)} />
                   {s.pseudo}
-                  {s.alreadyMine && <span className="college-tag college-tag--wait">déjà chez toi</span>}
                   {lookalike(s) && <span className="college-tag college-tag--wait">même pseudo dans ta classe</span>}
                 </label>
               ))}

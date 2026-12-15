@@ -30,7 +30,6 @@
 .college-picker { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow: auto; }
 .college-picker label { display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 14px; color: var(--text); border-radius: 6px; cursor: pointer; }
 .college-picker label:hover { background: var(--surface-3); }
-.college-picker label.is-off { color: var(--text-dim); cursor: default; }
 
 .college-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   background: var(--indigo-soft); color: var(--indigo-ink); border-radius: 12px; padding: 12px 16px; margin: 0 0 16px; font-size: 14px; }

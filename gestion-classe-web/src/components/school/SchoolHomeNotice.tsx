@@ -71,7 +71,7 @@ export function SchoolHomeNotice() {
     return (
       <div className="college-banner">
         <span className="college-banner__text">
-          Tu es maintenant administrateur du collège {notice.school.name} : l’ancien administrateur est parti.
+          Tu es maintenant administrateur de « {notice.school.name} » : l’ancien administrateur est parti.
         </span>
         <Link className="btn btn--ghost" to="/college">Mon collège</Link>
       </div>
