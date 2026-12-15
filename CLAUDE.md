@@ -14,7 +14,7 @@ Thomas n'est pas développeur : c'est Claude qui écrit le code. Lui répondre e
 | **Code** | ce dépôt | Changer le logiciel : fonction, correctif, migration. Branche, PR, tests. |
 | **Contenu** | le dossier École de Thomas (`OneDrive\Documents\Ecole`) | Produire avec l'app : cours, fiches, corrections, tableaux, semaine, cahier de texte. |
 
-Les skills de contenu (`cours-gestion-classe`, `prepare-semaine`, `tableau-seance`, `version-mobile`) sont écrites dans ce dépôt (`.claude/skills/`) mais **s'utilisent depuis leur copie installée au niveau du compte** (`~\.claude\skills`), avec les outils du checkout `C:\Users\Utilisateur\gc-worktrees\outils-master` (toujours sur `master`, hors OneDrive). Les deux se remettent à jour par :
+Les skills de contenu (`cours-gestion-classe`, `prepare-semaine`, `tableau-seance`, `version-mobile`, `cahier-de-texte`) sont écrites dans ce dépôt (`.claude/skills/`) mais **s'utilisent depuis leur copie installée au niveau du compte** (`~\.claude\skills`), avec les outils du checkout `C:\Users\Utilisateur\gc-worktrees\outils-master` (toujours sur `master`, hors OneDrive). Les deux se remettent à jour par :
 
 ```
 python -I C:\Users\Utilisateur\gc-worktrees\outils-master\scripts\maj_outils_claude.py
