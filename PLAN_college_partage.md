@@ -103,7 +103,7 @@ Vérifié quand : essais passés ; `/eleve` essayée avec un élève témoin cr�
 
 Migration 111, après lecture du code des sites hébergés (hors du dépôt : hôpital virtuel, mini-sites).
 
-1. Règle pour un groupe de codes : le **professeur commun à tous les codes** ; s'il y en a plusieurs, celui qui a déjà l'activité ; sinon refus clair (« Demande à ton professeur d'ouvrir l'activité »). L'activité doit alors être créée d'avance par le professeur, plus au premier envoi d'un élève partagé.
+1. Règle pour un groupe de codes : le **professeur commun à tous les codes** ; s'il y en a plusieurs, celui qui a déjà l'activité ; sinon refus clair (« Demande à ton professeur d'ouvrir l'activité »). L'activité doit alors être créée d'avance par le professeur, plus au premier envoi d'un élève partagé. Complété par la migration 116 (15/12/2026) : quand aucun professeur n'a encore l'activité, la fiche va à celui qui utilise déjà ce site (début de la clé avant le premier tiret, « hopital », « 4e », « escape ») ; l'activité se crée chez lui au premier envoi. Refus seulement si aucun, ou plusieurs, utilisent ce site.
 2. Même règle pour `student_live_points` et `student_live_messages`.
 3. Si un paramètre doit être ajouté, l'ancienne version de la fonction est supprimée dans la même migration (deux versions d'une même fonction se gênent).
 4. Travaux retenus : rangés par identifiant d'élève plutôt que par codes, ou au moins avertir.
