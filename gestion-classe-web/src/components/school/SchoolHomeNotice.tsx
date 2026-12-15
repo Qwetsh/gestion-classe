@@ -17,11 +17,18 @@ type Notice =
   | { kind: 'promoted'; school: MySchool };
 
 /**
+ * Fenêtre fermée sans répondre (croix, Échap, clic à côté) : rien n'est enregistré, elle
+ * revient au prochain chargement du site. Seul « Plus tard » la repousse de 30 jours.
+ */
+let closedUntilReload = false;
+
+/**
  * En haut de l'accueil, une seule chose à la fois :
  * - administrateur : demandes en attente (pastille) ou « tu es devenu administrateur » ;
  * - sans collège : « Dans quel collège enseignes-tu ? ». Un compte sans classe (nouveau) le voit
  *   en fenêtre, les autres en bandeau. « Plus tard » = 30 jours, « Je travaille seul » = toujours.
- * Comptes anonymes exclus.
+ * Fermer la fenêtre sans répondre ne vaut pas « Plus tard » : un clic à côté par mégarde
+ * ne doit pas la faire disparaître un mois. Comptes anonymes exclus.
  */
 export function SchoolHomeNotice() {
   const { user } = useAuth();
@@ -38,6 +45,7 @@ export function SchoolHomeNotice() {
         else setNotice({ kind: 'none' });
         return;
       }
+      if (closedUntilReload) { setNotice({ kind: 'none' }); return; }
       const state = sanitizeSchoolPrompt(await fetchPreference<unknown>(user.id, SCHOOL_PROMPT_PREFERENCE));
       if (!shouldAskSchool(state, false)) { setNotice({ kind: 'none' }); return; }
       setNotice({ kind: 'ask', firstTime: (await countMyClasses(user.id)) === 0 });
@@ -55,6 +63,7 @@ export function SchoolHomeNotice() {
   };
   const later = () => answer(snoozeSchoolPrompt());
   const solo = () => answer({ solo: true });
+  const close = () => { closedUntilReload = true; setNotice({ kind: 'none' }); };
 
   if (notice.kind === 'requests') {
     return (
@@ -89,7 +98,7 @@ export function SchoolHomeNotice() {
 
   if (notice.firstTime) {
     return (
-      <Modal isOpen onClose={later} title="Dans quel collège enseignes-tu ?" size="xl" footer={buttons}>
+      <Modal isOpen onClose={close} title="Dans quel collège enseignes-tu ?" size="xl" footer={buttons}>
         <SchoolFinder onDone={() => setNotice({ kind: 'none' })} />
       </Modal>
     );
