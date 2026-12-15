@@ -12,7 +12,8 @@ import { supabase } from './supabase';
  * le téléphone « Léa MA », et un élève récupéré chez un collègue peut venir de l'un ou l'autre.
  */
 
-const fold = (s: string) =>
+/** Clé de comparaison d'un pseudo : sans majuscules, accents ni ponctuation. */
+export const pseudoKey = (s: string) =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Pseudos des élèves présents dans la classe (ni supprimés, ni élève témoin). */
@@ -33,13 +34,13 @@ export function skipPseudosAlreadyInClass(
   inClass: string[],
 ): { toImport: string[]; alreadyThere: number } {
   const left = new Map<string, number>();
-  for (const p of inClass) left.set(fold(p), (left.get(fold(p)) ?? 0) + 1);
+  for (const p of inClass) left.set(pseudoKey(p), (left.get(pseudoKey(p)) ?? 0) + 1);
   const toImport: string[] = [];
   let alreadyThere = 0;
   for (const p of pseudos) {
-    const n = left.get(fold(p)) ?? 0;
+    const n = left.get(pseudoKey(p)) ?? 0;
     if (n > 0) {
-      left.set(fold(p), n - 1);
+      left.set(pseudoKey(p), n - 1);
       alreadyThere++;
     } else {
       toImport.push(p);

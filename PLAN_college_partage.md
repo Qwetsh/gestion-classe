@@ -148,7 +148,7 @@ Fait le 14/12/2026 :
 
 ### Lot F — Page « Mon collège » et questionnaire (ouverture)
 
-Migration 113 (fonctions « partagé avec » et « géré par »), PR web. Types de la base régénérés (`npm run db:types` ; à la main si la commande casse, et le dire dans la PR).
+Migration 115 (prévue 113, renumérotée ; fonction « partagé avec »), PR web. Types de la base régénérés (`npm run db:types` ; à la main si la commande casse, et le dire dans la PR).
 
 Nouvelle page sous le menu Classes, code dans `src/lib/schoolQueries.ts`. La modification de pseudo vit dans `Classes.tsx` (1 918 lignes) : en sortir le code concerné avant d'y toucher.
 
@@ -162,6 +162,14 @@ Nouvelle page sous le menu Classes, code dans `src/lib/schoolQueries.ts`. La mod
 Questionnaire : pour un nouveau compte, au premier écran après connexion ; pour un compte existant, un bandeau sur l'accueil (« Plus tard » = 30 jours, « Je travaille seul » = pour toujours). Comptes anonymes exclus. Si l'établissement des documents est vide, il est rempli avec le collège choisi. Les classes ne sont proposées qu'après l'accord de l'administrateur.
 
 Vérifié quand : parcours complet sur le site publié avec le compte de Thomas et un compte de test, dans un collège d'essai **avec une classe d'élèves fictifs** (jamais les vrais élèves de Thomas), collège et lignes du compte de test supprimés à la fin.
+
+Fait le 15/12/2026 (PR web, migration 115 appliquée le même jour) :
+- Page « Mon collège » (`/college`, menu Classes ; `src/pages/MySchool.tsx`, `src/components/school/`, `src/lib/schoolQueries.ts`) : sans collège, en attente, membre, administrateur ; classes du collège (rattacher, créer, détacher, déclarer les siennes) ; « Récupérer les élèves », rien de coché par défaut. Un élève dont le pseudo est déjà dans ma classe est signalé et laissé de côté par « Tout cocher » (sans doute le même enfant, créé chez moi avec un autre code : c'est le lot G).
+- Reports du lot D : avertissement avant de modifier un pseudo partagé (`Classes.tsx`, logique dans `schoolQueries.ts`) ; choix de l'année de juillet à septembre ; liste imprimable des nouveaux codes ; avis à l'administrateur promu ; double confirmation avant de quitter un collège qui a des demandes en attente.
+- « Géré par » : pas de fonction à part, `list_school_classes` donne déjà les professeurs de chaque classe.
+- Questionnaire : fenêtre pour un compte sans classe, bandeau sinon ; « Plus tard » 30 jours, « Je travaille seul » pour toujours (préférence `school_prompt`) ; demandes en attente signalées à l'administrateur sur l'accueil.
+- Types de la base ajoutés à la main (`npm run db:types` casse la compilation ailleurs).
+- Vu à l'écran sur le site local avec des réponses de base fictives (aucune donnée réelle) ; pas vus : la fiche élève et l'avertissement de pseudo. Parcours réel avec un compte de test : à faire.
 
 ### Lot G — Doublons existants : rapprochement supervisé, pas d'écran
 

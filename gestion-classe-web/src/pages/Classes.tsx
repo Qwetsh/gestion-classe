@@ -15,6 +15,7 @@ import { fetchAcademyConfig, toggleAcademyModule } from '../lib/academyQueries';
 import { fetchStudentTabs, saveStudentTabs, applyStudentTabsToAll } from '../lib/studentTabsQueries';
 import { transferStudent, describeTransfer } from '../lib/studentTransferQueries';
 import { fetchClassPseudos, skipPseudosAlreadyInClass } from '../lib/classImportDedup';
+import { confirmPseudoChange } from '../lib/schoolQueries';
 import { GroupSplitter } from '../components/class-groups/GroupSplitter';
 import { ClassThemesSetting } from '../components/classes/ClassThemesSetting';
 import { FoldHeading } from '../components/classes/FoldHeading';
@@ -33,6 +34,7 @@ import {
   fetchClassStudents,
   fetchRooms,
   fetchSeatGrades,
+  renameStudent,
   saveClassRoomPlan,
   saveRoomTableGroups,
   type ClassRoomPlan,
@@ -71,7 +73,7 @@ function getClassLabel(name: string): string {
 
 export function Classes() {
   const { user } = useAuth();
-  const { toast } = useUIFeedback();
+  const { toast, confirm } = useUIFeedback();
   // Une colonne sur mobile tactile, mais aussi dans une fenêtre PC rétrécie
   const isTouchMobile = useIsMobile();
   const isNarrow = useIsNarrowViewport();
@@ -804,11 +806,8 @@ export function Classes() {
     try {
       if (editingStudent) {
         if (renaming) {
-          const { error } = await supabase
-            .from('students')
-            .update({ pseudo, updated_at: new Date().toISOString() })
-            .eq('id', editingStudent.id);
-          if (error) throw error;
+          if (!await confirmPseudoChange(editingStudent.id, confirm)) return;
+          await renameStudent(editingStudent.id, pseudo);
         }
         if (transferring) {
           const target = classes.find(c => c.id === studentTargetClassId);
