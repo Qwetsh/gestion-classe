@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react';
 import { signedUrl } from '../../lib/boardMedia';
 import { COL_W, PAGE_H, PAGE_W } from '../../lib/course/coursePage';
+import { dysZoom } from './coursePrint';
 import { IMAGE_CAPTION_EVENT, IMAGE_CROP_EVENT, type ImageCrop, type ImageFrame } from './courseImageTypes';
 
 const NO_CROP: ImageCrop = { t: 0, r: 0, b: 0, l: 0 };
@@ -280,7 +281,7 @@ export function CourseImageView({ node, updateAttributes, selected }: NodeViewPr
 
   return (
     <NodeViewWrapper ref={wrapRef} className={`ce-img ce-img--${align ?? 'center'} ${selected ? 'is-selected' : ''} ${cropping ? 'is-cropping' : ''}`} data-drag-handle="">
-      <div className="ce-img__fig" style={{ width: cropping && natural ? cw : shown }}>
+      <div className="ce-img__fig" style={{ width: cropping && natural ? cw : shown, ['--ce-img-dys' as string]: String(dysZoom(shown, avail)) }}>
         {body}
         {cropping && <div className="ce-img__crop-hint">Tirez les poignées, puis Entrée pour finir.</div>}
         {caption !== null && !cropping && (

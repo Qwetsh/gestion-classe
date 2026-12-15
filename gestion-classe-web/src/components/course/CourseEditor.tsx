@@ -15,7 +15,6 @@ import { getSchema } from '@tiptap/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import { courseExtensions } from './courseExtensions';
 import { docProblem } from './courseCheck';
-import { relayoutNow } from './coursePagination';
 import { fitLegacyTables } from './courseTable';
 import { CourseRibbon } from './CourseRibbon';
 import { Icon } from './courseIcons';
@@ -38,10 +37,10 @@ import { formatHeaderDate } from './courseHeaderFooter';
 import { setInvisibles } from './courseInvisibles';
 import { checkCourse, setLiveSpell, spellHits, spellKey, hideSpell, type SpellHit } from './courseSpell';
 import { CourseSpellPopover } from './CourseSpellPopover';
-import { CoursePrintDialog } from './CoursePrintDialog';
+import { CoursePrintDialog, CoursePrintPreviewBar } from './CoursePrintDialog';
 import { CourseShareDialog } from './CourseShareDialog';
 import { CourseMobileStatus } from './CourseMobileStatus';
-import { buildTwoUp, printClasses, type PrintOptions } from './coursePrint';
+import { useCoursePrint } from './useCoursePrint';
 import { COL_W, MARGIN, MM, PAGE_H, PAGE_W, SHEET_GAP } from '../../lib/course/coursePage';
 import { updateBoard } from '../../lib/boardsQueries';
 import { uploadBoardImage } from '../../lib/boardImport';
@@ -249,7 +248,6 @@ function CourseEditorInner({ boardId, userId, loaded, startInScreens, onClose }:
   const modeRef = useRef(mode);
   useEffect(() => { modeRef.current = mode; }, [mode]);
   /** Fenêtre « Imprimer » / « Exporter en PDF » (lot T13). */
-  const [printDialog, setPrintDialog] = useState<'print' | 'pdf' | null>(null);
   /** Fenêtre « Partager en lecture seule » (lien du cahier de texte). */
   const [shareOpen, setShareOpen] = useState(false);
   /**
@@ -778,27 +776,6 @@ function CourseEditorInner({ boardId, userId, loaded, startInScreens, onClose }:
     return () => { cancelled = true; };
   }, [boardId]);
 
-  // ---- Impression : feuilles collées (pas d'espace entre elles), zoom ignoré ----
-
-  useEffect(() => {
-    const before = () => {
-      const ed = editorRef.current;
-      flushSync(() => setGap(0));
-      if (ed) flushSync(() => relayoutNow(ed, 0));
-    };
-    const after = () => {
-      const ed = editorRef.current;
-      setGap(SHEET_GAP);
-      if (ed) relayoutNow(ed, SHEET_GAP);
-    };
-    window.addEventListener('beforeprint', before);
-    window.addEventListener('afterprint', after);
-    return () => {
-      window.removeEventListener('beforeprint', before);
-      window.removeEventListener('afterprint', after);
-    };
-  }, []);
-
   // ---- Version téléphone : le lien du QR code imprimé (lib/mobileVersion.ts) ----
 
   // L'original visé et son lien, s'il existe déjà : relus à l'ouverture et quand le titre change
@@ -834,40 +811,8 @@ function CourseEditorInner({ boardId, userId, loaded, startInScreens, onClose }:
     }
   }, [userId]);
 
-  /**
-   * Impression avec options (lot T13) : classes posées sur <body> (la version adaptée change la
-   * mise en page : la pagination de `beforeprint` la mesure), copie « deux par feuille » faite
-   * après ce recalcul, tout est retiré après l'impression. Le lien de la version téléphone est créé
-   * avant, s'il manque.
-   */
-  const printWith = (o: PrintOptions) => {
-    flushSync(() => setPrintDialog(null));
-    void withMobileLink().then(() => printNow(o));
-  };
-
-  const printNow = (o: PrintOptions) => {
-    const classes = printClasses(o);
-    if (classes.length === 0) { window.print(); return; }
-    document.body.classList.add(...classes);
-    let undoTwoUp: (() => void) | null = null;
-    const before = () => {
-      const root = deskRef.current?.closest('.ce-root') as HTMLElement | null;
-      const sheets = sheetsRef.current;
-      if (o.twoUp && root && sheets) undoTwoUp = buildTwoUp(root, sheets, sheets.querySelectorAll('.ce-sheet').length);
-    };
-    const after = () => {
-      window.removeEventListener('beforeprint', before);
-      window.removeEventListener('afterprint', after);
-      undoTwoUp?.();
-      document.body.classList.remove(...classes);
-      const ed = editorRef.current;
-      if (ed) relayoutNow(ed, SHEET_GAP);
-    };
-    // Enregistrés après ceux de la pagination : ils voient la mise en page recalculée
-    window.addEventListener('beforeprint', before);
-    window.addEventListener('afterprint', after);
-    window.print();
-  };
+  // ---- Impression (useCoursePrint) ----
+  const printer = useCoursePrint({ editorRef, deskRef, sheetsRef, setGap, withMobileLink });
 
   // ---- Raccourcis globaux ----
 
@@ -1335,8 +1280,8 @@ function CourseEditorInner({ boardId, userId, loaded, startInScreens, onClose }:
 
       <CourseRibbon
         editor={editor}
-        onPrint={() => setPrintDialog('print')}
-        onExportPdf={() => setPrintDialog('pdf')}
+        onPrint={() => printer.setPrintDialog('print')}
+        onExportPdf={() => printer.setPrintDialog('pdf')}
         onShare={() => setShareOpen(true)}
         onRename={() => setRenaming(true)}
         onInsertImage={() => { replacePosRef.current = null; fileRef.current?.click(); }}
@@ -1402,6 +1347,10 @@ function CourseEditorInner({ boardId, userId, loaded, startInScreens, onClose }:
           <button type="button" className="ce-btn" onClick={() => void resolveConflict('theirs')}>Prendre l’autre version</button>
           <button type="button" className="ce-btn ce-btn--primary" onClick={() => void resolveConflict('mine')}>Garder la mienne</button>
         </div>
+      )}
+
+      {printer.preview && (
+        <CoursePrintPreviewBar pages={pages} pdf={printer.preview.pdf} report={printer.report} onClose={printer.closePreview} onPrint={printer.printFromPreview} />
       )}
 
       {showRuler && (
@@ -1530,7 +1479,9 @@ function CourseEditorInner({ boardId, userId, loaded, startInScreens, onClose }:
       )}
       {screensOpen === 'test' && <ScreensTest boardId={boardId} userId={userId} title={title} screens={screens} onClose={() => setScreensOpen(null)} />}
 
-      {printDialog && <CoursePrintDialog pdf={printDialog === 'pdf'} onPrint={printWith} onClose={() => setPrintDialog(null)} />}
+      {printer.printDialog && (
+        <CoursePrintDialog pdf={printer.printDialog === 'pdf'} pageImages={printer.countPageImages()} onPrint={printer.printWith} onPreview={printer.openPreview} onClose={() => printer.setPrintDialog(null)} />
+      )}
       {shareOpen && <CourseShareDialog boardId={boardId} userId={userId} title={title} onClose={() => setShareOpen(false)} />}
 
       {spellPop && <CourseSpellPopover editor={editor} hit={spellPop.hit} rect={spellPop.rect} onClose={() => setSpellPop(null)} />}
