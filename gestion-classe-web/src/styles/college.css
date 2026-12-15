@@ -35,9 +35,12 @@
   background: var(--indigo-soft); color: var(--indigo-ink); border-radius: 12px; padding: 12px 16px; margin: 0 0 16px; font-size: 14px; }
 .college-banner__text { min-width: 0; }
 
+/* Ce fichier finit dans la feuille de style commune : la règle d'impression ne doit viser que la page
+   qui porte le bloc imprimable (« Mon collège »), sinon elle cache tout le reste de l'app à l'impression
+   (cours, tableaux : page blanche). */
 @media print {
-  body * { visibility: hidden; }
-  .college-print, .college-print * { visibility: visible; }
+  body:not(.ce-open):has(.college-print) * { visibility: hidden; }
+  body:not(.ce-open):has(.college-print) :is(.college-print, .college-print *) { visibility: visible; }
   .college-print { position: absolute; inset: 0; padding: 0; border: none; }
   .college-print .no-print { display: none; }
 }
