@@ -128,21 +128,58 @@
 .wc.is-on { border-color: var(--indigo); box-shadow: 0 0 0 2px var(--indigo); opacity: 1; z-index: 3; }
 .wtt__now { position: absolute; left: 0; right: 0; height: 2px; background: var(--indigo); z-index: 4; }
 .wtt__now::before { content: ''; position: absolute; left: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--indigo); }
-/* fiche d'un cours */
-.pop { position: absolute; z-index: 500; width: 300px; background: #fff; border: 1px solid var(--border); border-top: 3px solid var(--n3); border-radius: 6px; box-shadow: var(--shadow-lg); font-size: 12px; padding: 10px 12px 12px; line-height: 1.35; }
-.pop--4 { border-top-color: var(--n4); } .pop--5 { border-top-color: var(--n5); } .pop--6 { border-top-color: var(--n6); } .pop--0 { border-top-color: #A1A1AA; }
-.pop__tete { display: flex; align-items: center; gap: 6px; }
-.pop__t { font-size: 14.5px; font-weight: 650; }
-.pop__x { margin-left: auto; color: var(--text-dim); font-size: 17px; line-height: 1; width: 20px; text-align: center; }
-.pop__s { color: var(--text-muted); font-size: 11.5px; margin-top: 1px; }
-.pop__sec { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 7px; transition: background .25s; }
-.pop__sec--vive { background: var(--warn-soft); margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; }
-.pop__lab { font-size: 11px; font-weight: 600; color: var(--text-dim); display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.pop__btns { display: flex; gap: 6px; margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--border); }
+/* fiche d'un cours : en-tête avec titre, une ligne par sujet, pied (refaite le 29/11/2026) */
+.lp { position: absolute; z-index: 500; width: 320px; background: #fff; border: 1px solid var(--border); border-top: 3px solid var(--n3); border-radius: 6px; box-shadow: var(--shadow-lg); font-size: 12px; line-height: 1.35; }
+.lp--4 { border-top-color: var(--n4); } .lp--5 { border-top-color: var(--n5); } .lp--6 { border-top-color: var(--n6); } .lp--0 { border-top-color: #A1A1AA; }
+.lp-head { position: relative; padding: 9px 12px; }
+.lp-head__class { font-weight: 700; font-size: 12.5px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; padding-right: 24px; }
+.lp-head__when { font-size: 11.5px; color: var(--text-dim); margin-top: 1px; padding-right: 24px; }
+.lp-head__x { position: absolute; top: 6px; right: 9px; color: var(--text-dim); font-size: 17px; line-height: 1; }
+.lp-title { margin-top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.lp-title .pile--bloc { width: 100%; }
+.lp-title__in { display: block; width: calc(100% + 10px); margin-left: -5px; padding: 2px 5px; font-size: 15px; font-weight: 700; color: var(--text); border: 1px solid transparent; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: border-color .25s, box-shadow .25s; }
+.lp-title__in--vide { color: var(--text-dim); font-weight: 600; }
+.lp-title__in.is-on { border-color: var(--indigo); box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
+.lp-title__st { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.lp-title__ok { font-size: 10.5px; color: var(--pos); }
+.lp-prev { margin: 5px 0 0 -4px; padding: 1px 4px; border-radius: 4px; font-size: 11.5px; line-height: 1.4; transition: background .25s; }
+.lp-prev.is-on { background: var(--indigo-soft); }
+.lp-prev__l { display: block; color: var(--text-dim); }
+.lp-prev__t { color: var(--text-muted); font-weight: 500; }
+.lp-sec { border-top: 1px solid var(--border); padding: 8px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.lp-sub { font-size: 11px; font-weight: 600; color: var(--text-dim); }
+.lp-rows { border-top: 1px solid var(--border); }
+.lp-row + .lp-row { border-top: 1px solid var(--border); }
+.lp-row__btn { display: grid; grid-template-columns: 76px minmax(0, 1fr) 10px; gap: 8px; align-items: center; padding: 7px 12px; transition: background .25s; }
+.lp-row.is-on > .lp-row__btn, .lp-row--open > .lp-row__btn { background: var(--surface-2); }
+.lp-row__lab { font-size: 11.5px; font-weight: 600; color: var(--text-dim); }
+.lp-row__sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.lp-row__sum > .pile { display: grid; min-width: 0; }
+.lp-row__sum > .pile > * { overflow: hidden; text-overflow: ellipsis; }
+.lp-muted { color: var(--text-dim); font-weight: 400; }
+.lp-todo { color: var(--warn); font-weight: 600; }
+.lp-ok { color: var(--pos); font-weight: 600; }
+.lp-row__chev { color: var(--text-dim); font-size: 14px; line-height: 1; text-align: center; transition: transform .25s; }
+.lp-row.is-on .lp-row__chev, .lp-row--open .lp-row__chev { transform: rotate(90deg); }
+.lp-row--live { background: var(--warn-soft); }
+.lp-row--live.lp-row--open > .lp-row__btn { background: rgba(180,83,9,.07); }
+.lp-row__body { padding: 3px 12px 10px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.lp-row__body > .lien, .lp-row__body > .lp-sub { align-self: flex-start; }
+.lp-acts { display: flex; gap: 5px 12px; flex-wrap: wrap; align-items: center; }
+.lp-acts--end { justify-content: flex-end; gap: 5px; }
+.lp-choice { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; font-size: 11.5px; font-weight: 600; border: 1px solid var(--border-strong); border-radius: 5px; background: #fff; transition: all .25s; }
+.lp-choice small { margin-left: auto; font-size: 10.5px; font-weight: 400; color: var(--text-dim); white-space: nowrap; }
+.lp-choice.is-on { border-color: var(--indigo); color: var(--indigo); box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
+.lp-note { white-space: pre-wrap; font-size: 12px; }
+.lp-note--done { color: var(--text-muted); text-decoration: line-through; }
+.lp-stu { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.lp-stu .avatar { width: 24px; height: 24px; font-size: 10px; }
+.lp-stu small { display: block; color: var(--text-dim); font-size: 11px; }
+.lp-foot { display: flex; gap: 6px 12px; align-items: center; padding: 8px 12px 10px; border-top: 1px solid var(--border); }
+.lien--muet { color: var(--text-muted); }
+.lien.is-on { background: var(--indigo-soft); border-radius: 4px; box-shadow: 0 0 0 3px var(--indigo-soft); }
 .pb { height: 26px; padding: 0 9px; border: 1px solid var(--border-strong); border-radius: 5px; font-size: 11.5px; font-weight: 550; display: inline-flex; align-items: center; justify-content: center; gap: 5px; background: #fff; color: var(--text); transition: all .25s; white-space: nowrap; }
 .pb--p { background: var(--indigo); border-color: var(--indigo); color: #fff; }
-.pb--gris { color: var(--text-dim); border-color: var(--border); background: var(--surface-3); }
-.pb--plein { flex: 1; }
 .pb.is-on { box-shadow: 0 0 0 3px rgba(79,70,229,.25); }
 .zone { border: 1px solid var(--border-strong); border-radius: 5px; padding: 6px 8px; min-height: 46px; font-size: 11.5px; background: #fff; transition: all .25s; }
 .zone--vide { color: var(--text-dim); }
@@ -151,17 +188,17 @@
 .carte-tb b { font-size: 12px; display: block; }
 .carte-tb span { font-size: 11px; color: var(--text-dim); }
 .carte-tb.is-on { border-color: var(--indigo); box-shadow: 0 0 0 3px rgba(79,70,229,.15); }
-.surv { display: flex; align-items: center; gap: 7px; padding: 3px 0; font-size: 12px; }
-.surv .avatar { width: 22px; height: 22px; font-size: 9.5px; }
-.surv em { font-style: normal; color: var(--text-dim); font-size: 11px; }
-.liens-l { display: flex; gap: 12px; margin-top: 6px; flex-wrap: wrap; }
-.act { border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; margin-top: 5px; transition: all .25s; }
-.act i { display: block; font-style: normal; font-size: 10px; color: var(--indigo); font-weight: 600; }
-.act b { display: block; font-size: 11.5px; }
-.act span { font-size: 10.5px; color: var(--text-dim); }
-.act.is-on { border-color: var(--indigo); background: var(--indigo-soft); }
 .champ-p { height: 26px; border: 1px solid var(--border-strong); border-radius: 5px; padding: 0 8px; font-size: 11.5px; color: var(--text-dim); display: flex; align-items: center; margin-top: 6px; }
-.coche { display: flex; align-items: center; gap: 7px; padding: 4px 0; font-size: 11.5px; }
+/* fenêtre « choisir une activité », au centre de l'écran */
+.pick-s { border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; margin-bottom: 6px; transition: all .25s; }
+.pick-s b { display: block; font-size: 13px; }
+.pick-s span { font-size: 11.5px; color: var(--text-dim); }
+.pick-s.is-on { border-color: var(--indigo); background: var(--indigo-soft); }
+.pick-ch { font-size: 12px; font-weight: 600; color: var(--text-dim); padding: 8px 0 2px; }
+.pick-r { padding: 4px 10px; }
+.pick-r b { display: block; font-size: 13.5px; font-weight: 550; }
+.pick-r span { font-size: 11.5px; color: var(--text-dim); }
+.wc__t { font-size: 10.5px; font-weight: 650; color: var(--text); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b-sombre { height: 30px; padding: 0 12px; border-radius: 6px; background: #18181B; color: #fff; font-size: 12px; font-weight: 550; display: inline-flex; align-items: center; transition: box-shadow .25s; }
 .b-sombre.is-on { box-shadow: 0 0 0 3px rgba(79,70,229,.3); }
 .vide-edt { border: 1px solid var(--border); border-radius: 6px; height: 396px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; }
@@ -255,6 +292,7 @@
       <li><a href="#importer">Importer l'emploi du temps</a></li>
       <li><a href="#correspondance">Relier les cours aux classes</a></li>
       <li><a href="#fiche-cours">La fiche d'un cours</a></li>
+      <li><a href="#titre">Titre du cours et cours précédent</a></li>
       <li><a href="#note">Note pour ce cours</a></li>
       <li><a href="#cahier">Cahier de texte du cours</a></li>
       <li><a href="#creer">Rédiger un cours ou ouvrir un tableau blanc</a></li>
@@ -718,11 +756,12 @@
       <div class="fiche__texte">
         <h2>Lire la case d'un cours</h2>
         <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Accueil › Emploi du temps</span></p>
-        <p class="fiche__but">Chaque case dit en un regard quelle classe, si le cours est passé, en cours ou annulé, et s'il porte une séance, une note ou un tableau préparé.</p>
+        <p class="fiche__but">Chaque case dit en un regard quelle classe, si le cours est passé, en cours ou annulé, et s'il porte une séance, un titre, une note ou un tableau préparé.</p>
         <ol class="etapes">
           <li data-cursor="#ca-j1" data-duration="3400">Cours passé : la case pâlit. Un point vert et un sujet disent qu'une séance a été enregistrée sur le téléphone.</li>
           <li data-cursor="#ca-j5">Cours en cours : un anneau indigo, la case passe au premier plan.</li>
           <li data-cursor="#ca-v2" data-duration="3800"><b>▤</b> : un tableau ou un cours est préparé. Le liseré ambre et la ligne de texte : une note écrite pour ce cours, pas encore vue. Le survol résume le tout.</li>
+          <li data-cursor="#ca-v1" data-duration="3400">En gras sous la classe : le titre du cours, s'il en a un (« Activité 3 — Les anticorps »). Il s'écrit dans la fiche du cours.</li>
           <li data-cursor="#ca-v3" data-duration="3200">Cours annulé : case grise, nom barré, pastille « Annulé ». Pronote signale aussi « Modifié » et « Except. ».</li>
           <li data-cursor="#ca-m2" data-duration="3400">La puce prend la couleur du niveau : 6e rose, 5e ambre, 4e vert, 3e indigo. Un demi-groupe s'écrit « 3A · G1 ».</li>
           <li data-cursor="#ca-w4" data-duration="3200">Case grise sans puce : un cours Pronote relié à aucune classe de l'application.</li>
@@ -736,7 +775,7 @@
             <li>La note s'atténue une fois marquée « vue » ou quand le cours est passé.</li>
           </ul>
         </aside>
-        <p class="liens">Voir aussi : <a href="#correspondance">Relier les cours aux classes</a> · <a href="#note">Note pour ce cours</a></p>
+        <p class="liens">Voir aussi : <a href="#correspondance">Relier les cours aux classes</a> · <a href="#titre">Titre du cours</a> · <a href="#note">Note pour ce cours</a></p>
       </div>
       <div class="scene">
         <div class="scene__cadre"><div class="scene__fond">
@@ -796,7 +835,7 @@
 <div class="wc__l"><span class="wc__p puce--5">5E</span></div>
 <div class="wc__s"><i></i>Climat</div>
 </div>
-<div class="wc wc--passe" id="ca-m2" data-on="5" style="top:95.3px;height:38.3px">
+<div class="wc wc--passe" id="ca-m2" data-on="6" style="top:95.3px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3A · G1</span></div>
 <div class="wc__s"><i></i>S2 · Activité 2</div>
 </div>
@@ -821,7 +860,7 @@
 <div class="wc__l"><span class="wc__p puce--4">4B</span></div>
 <div class="wc__s"><i></i>Volcans</div>
 </div>
-<div class="wc wc--passe wc--nonrelie" id="ca-w4" data-on="6" style="top:139.3px;height:38.3px">
+<div class="wc wc--passe wc--nonrelie" id="ca-w4" data-on="7" style="top:139.3px;height:38.3px">
 <div class="wc__l"><span class="wc__p wc__p--brut">3°EP2</span></div>
 </div>
 </div>
@@ -848,14 +887,15 @@
 <div class="wtt__now" id="ca-now" style="top:381px"></div>
 </div>
 <div class="wtt__j">
-<div class="wc" id="ca-v1" style="top:0.0px;height:38.3px">
+<div class="wc" id="ca-v1" data-on="4" style="top:0.0px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3A</span></div>
+<div class="wc__t">Activité 3 — Les anticorps</div>
 </div>
 <div class="wc wc--note" id="ca-v2" data-on="3" style="top:44.0px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3B</span><span class="wc__b">▤</span></div>
 <div class="wc__s wc__nt">Rendre les copies</div>
 </div>
-<div class="wc wc--annule" id="ca-v3" data-on="4" style="top:95.3px;height:38.3px">
+<div class="wc wc--annule" id="ca-v3" data-on="5" style="top:95.3px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--5">5E</span><span class="wc__st">Annulé</span></div>
 </div>
 <div class="wc" id="ca-v4" style="top:242.0px;height:38.3px">
@@ -869,9 +909,10 @@
                   <div class="bulle bulle--droite" data-at="1" style="left:262px;top:110px">Passé, séance enregistrée : point vert et sujet</div>
                   <div class="bulle bulle--droite" data-at="2" style="left:262px;top:448px">En cours : anneau indigo</div>
                   <div class="infob" data-at="3" style="left:390px;top:205px">3B · 09:00 – 09:55 · B12 · Note : Rendre les copies · Tableau préparé</div>
-                  <div class="bulle bulle--droite" data-at="4" style="left:405px;top:210px">Annulé : grisé et barré</div>
-                  <div class="bulle bulle--gauche" data-at="5" style="left:360px;top:204px">Couleur du niveau ; « G1 » pour le groupe 1</div>
-                  <div class="bulle bulle--gauche" data-at="6" style="left:505px;top:250px">Relié à aucune classe : gris, sans puce</div>
+                  <div class="bulle bulle--droite" data-at="4" style="left:420px;top:112px">Le titre du cours, en gras</div>
+                  <div class="bulle bulle--droite" data-at="5" style="left:405px;top:210px">Annulé : grisé et barré</div>
+                  <div class="bulle bulle--gauche" data-at="6" style="left:360px;top:204px">Couleur du niveau ; « G1 » pour le groupe 1</div>
+                  <div class="bulle bulle--gauche" data-at="7" style="left:505px;top:250px">Relié à aucune classe : gris, sans puce</div>
                 </div></div>
               </div>
             </div>
@@ -1240,10 +1281,9 @@
 </div>
 </div>
                   <div class="wc is-on" id="co-new" data-from="6" style="left:355px;right:auto;width:140px;top:255px;height:42px"><div class="wc__l"><span class="wc__p puce--3">3B · G2</span></div></div>
-                  <div class="pop pop--0" data-at="1-2" style="left:503px;top:200px">
-                    <div class="pop__tete"><span class="pop__t">3°EP2</span><span class="pop__x">×</span></div>
-                    <div class="pop__s">Mercredi 25 novembre · 11:10 – 12:05 · B12</div>
-                    <div class="pop__sec"><p style="margin:0 0 6px">Ce cours n'est relié à aucune de vos classes.</p><span class="lien" id="co-mod" data-on="2">Modifier la correspondance</span></div>
+                  <div class="lp lp--0" data-at="1-2" style="left:503px;top:200px">
+<div class="lp-head"><div class="lp-head__class">3°EP2</div><div class="lp-head__when">Mercredi 25 novembre · 11:10 – 12:05 · B12</div><span class="lp-head__x">×</span></div>
+<div class="lp-sec"><span class="muet">Ce cours n'est relié à aucune de vos classes.</span><span class="lien" id="co-mod" data-on="2">Modifier la correspondance</span></div>
                   </div>
                 </div></div>
                 <div class="gc-voile" data-at="2-5"></div>
@@ -1274,23 +1314,24 @@
       <div class="fiche__texte">
         <h2>La fiche d'un cours</h2>
         <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Accueil › Emploi du temps › clic sur un cours</span></p>
-        <p class="fiche__but">Tout ce qui concerne un cours au même endroit : la séance enregistrée, la note, le cahier de texte, le tableau, les élèves à surveiller, et les boutons pour faire cours.</p>
+        <p class="fiche__but">Tout ce qui concerne un cours, en une fiche courte : son titre, puis une ligne par sujet (note, tableau, cahier de texte, élèves à surveiller) qui dit où en est la préparation. On ne déplie que ce sur quoi on veut agir.</p>
         <ol class="etapes">
           <li data-cursor="#fc-m2" data-action="click" data-duration="3200">Cliquer un cours : sa fiche s'ouvre à côté (à gauche s'il n'y a pas la place). Recliquer la case la referme.</li>
-          <li data-cursor="#fc-a-tete" data-duration="3200">En tête : la classe et le groupe, le jour, l'heure, la salle. Le liseré du haut a la couleur du niveau.</li>
-          <li data-cursor="#fc-a-voir" data-duration="3600">Cours passé : « Séance enregistrée » donne le sujet et le bilan (bonus, malus, absences). <span class="btn-nom">Voir la séance →</span> ouvre son détail.</li>
-          <li data-cursor="#fc-v1" data-action="click" data-duration="3400">Cours à venir : la fiche réunit la note pour ce cours, le cahier de texte et le tableau du cours (fiches suivantes).</li>
-          <li data-cursor="#fc-b-dern" data-duration="3400">« Dernier tableau projeté » : le dernier tableau montré à cette classe en séance, pour reprendre là où elle s'est arrêtée.</li>
-          <li data-cursor="#fc-b-surv" data-duration="3600">« À surveiller » : jusqu'à trois élèves de la classe en alerte, avec la raison. Un clic ouvre leur fiche dans Suivi élèves.</li>
+          <li data-cursor="#fc-a-tete" data-duration="3800">En tête : la classe et le groupe, le jour, l'heure, la salle, puis le titre du cours et, en gris, le cours précédent de la classe. Le liseré du haut a la couleur du niveau.</li>
+          <li data-cursor="#fc-a-voir" data-duration="3600">Cours passé : « Séance enregistrée » donne le sujet et le bilan (bonus, malus, absences). <span class="btn-nom">Voir la séance</span> ouvre son détail. Dessous, le tableau et le cahier de texte du cours.</li>
+          <li data-cursor="#fc-v1" data-action="click" data-duration="4000">Cours à venir : une ligne par sujet, Note, Tableau, Cahier, À surveiller, dit en quelques mots où en est la préparation. En orange, ce qui reste à faire.</li>
+          <li data-cursor="#fc-r-surv" data-action="click" data-duration="3800">Un clic déplie une ligne. « À surveiller » : les élèves de la classe en alerte, avec la raison ; un clic sur l'un ouvre sa fiche dans Suivi élèves.</li>
+          <li data-cursor="#fc-r-tab" data-action="click" data-duration="3800">Une seule ligne est dépliée à la fois : ouvrir « Tableau » referme « À surveiller ». Ses choix sont décrits dans les fiches suivantes.</li>
           <li data-cursor="#fc-b-x" data-action="click">Fermer par <b>×</b>, la touche Échap ou un clic ailleurs.</li>
         </ol>
         <aside class="regles">
           <h3>À savoir</h3>
           <ul>
-            <li>Ordre des sections : séance, note, cahier de texte, tableau du cours, dernier tableau projeté, à surveiller, boutons. Seules celles qui servent s'affichent.</li>
+            <li>Une ligne qui n'a rien à dire ne s'affiche pas : sur un cours passé, pas de ligne Note ni Tableau s'il n'y en avait pas ; pas de « À surveiller » sans élève en alerte.</li>
             <li>Cours passé sans séance : « Aucune séance enregistrée sur ce créneau. » Bonus = participations, malus = bavardages, comptés sur le téléphone pendant la séance.</li>
+            <li>Cours annulé : pastille « Annulé », ni note ni cahier de texte. Cours relié à aucune classe : « Ce cours n'est relié à aucune de vos classes. » et <span class="btn-nom">Modifier la correspondance</span>.</li>
             <li>« À surveiller » reprend les alertes du module « À regarder avant demain », limitées à la classe du cours. Les élèves y sont sous pseudonyme (prénom et deux lettres) : les vrais noms restent sur le téléphone.</li>
-            <li>Une note en cours de frappe empêche la fermeture par un clic ailleurs ; défiler la page ferme la fiche.</li>
+            <li>Les choix longs (choisir une activité, copier un tableau) s'ouvrent dans une fenêtre au centre de l'écran ; la fiche reste ouverte derrière. Un texte en cours de frappe empêche la fermeture par un clic ailleurs ; défiler la page ferme la fiche.</li>
           </ul>
         </aside>
         <p class="liens">Voir aussi : <a href="seances.html">Séances</a> · <a href="suivi-des-eleves.html">Suivi des élèves</a></p>
@@ -1423,27 +1464,199 @@
 </div>
 </div>
 </div>
-                  <div class="pop glisse-gauche" data-at="1-3" style="left:357px;top:150px">
-                    <div id="fc-a-tete"><div class="pop__tete"><span class="pop__t">3A · G1</span><span class="pop__x">×</span></div>
-                    <div class="pop__s">Mardi 24 novembre · 10:10 – 11:05 · B12</div></div>
-                    <div class="pop__sec"><div class="pop__lab">Séance enregistrée</div>
-                      <b>S2 · Activité 2</b>
-                      <div class="ligne" style="margin:5px 0"><span class="pill pill--pos">+3 bonus</span><span class="pill pill--neg">−1 malus</span><span class="pill pill--neu">2 abs.</span></div>
-                      <span class="lien" id="fc-a-voir" data-on="3">Voir la séance →</span></div>
-                    <div class="pop__sec"><div class="pop__lab">Cahier de texte<span class="pill pill--pos"><span class="ic ic-ok" aria-hidden="true"></span> Copiée</span></div><span style="color:var(--text-muted)">Le corps se défend — séquence 2, séance 2 : les anticorps…</span></div>
-                    <div class="pop__btns"><span class="pb">Plan de classe</span><span class="pb">Élèves</span></div>
+                  <div class="lp lp--3 glisse-gauche" data-at="1-3" style="left:358px;top:96px">
+<div class="lp-head" id="fc-a-tete"><div class="lp-head__class">3A · G1</div><div class="lp-head__when">Mardi 24 novembre · 10:10 – 11:05 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="lp-title__st">Activité 2 — La réaction inflammatoire</span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · jeu. 19 nov.</span><span class="lp-prev__t">Activité 1 — Le monde microbien</span></div></div>
+<div class="lp-sec"><span class="lp-sub">Séance enregistrée</span><b>S2 · Activité 2</b><div class="ligne"><span class="pill pill--pos">+3 bonus</span><span class="pill pill--neg">−1 malus</span><span class="pill pill--neu">2 abs.</span></div><span class="lien" id="fc-a-voir" data-on="3">Voir la séance</span></div>
+<div class="lp-rows">
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum">Activité 2 — La réaction inflammatoire</span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-ok">Recopiée dans Pronote</span></span><span class="lp-row__chev">›</span></div></div>
+</div>
+<div class="lp-foot"><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
                   </div>
-                  <div class="pop glisse-droite" data-from="4" style="left:337px;top:40px">
-                    <div class="pop__tete"><span class="pop__t">3A</span><span class="pop__x" id="fc-b-x">×</span></div>
-                    <div class="pop__s">Vendredi 27 novembre · 08:00 – 08:55 · B12</div>
-                    <div class="pop__sec"><div class="pop__lab">Note pour ce cours</div><div class="zone zone--vide" style="min-height:34px">Ex. : rendre les copies, interro 10 min…</div></div>
-                    <div class="pop__sec"><div class="pop__lab">Cahier de texte</div><span class="pb">Écrire l'entrée</span></div>
-                    <div class="pop__sec"><div class="pop__lab">Tableau du cours</div><div class="ligne"><span class="pb pb--plein">Rédiger un cours</span><span class="pb pb--plein">Tableau blanc</span></div><div class="ligne" style="margin-top:5px"><span class="pb pb--plein">Lier une activité</span></div></div>
-                    <div class="pop__sec" id="fc-b-dern"><div class="pop__lab">Dernier tableau projeté</div><div class="carte-tb"><b>Activité 3 — Les anticorps</b><span>Séquence 2 — Le corps se défend · le 26 nov.</span></div></div>
-                    <div class="pop__sec" id="fc-b-surv"><div class="pop__lab">À surveiller</div>
-                      <div class="surv"><span class="avatar">ZF</span><span>Zoé FA</span><em>3 absences</em></div>
-                      <div class="surv"><span class="avatar">TS</span><span>Tom SA</span><em>5 malus sur 12 séances</em></div></div>
-                    <div class="pop__btns"><span class="pb">Plan de classe</span><span class="pb">Élèves</span></div>
+                  <div class="lp lp--3 glisse-droite" data-from="4" style="left:312px;top:30px">
+<div class="lp-head"><div class="lp-head__class">3A</div><div class="lp-head__when">Vendredi 27 novembre · 08:00 – 08:55 · B12</div><span class="lp-head__x" id="fc-b-x">×</span>
+<div class="lp-title"><span class="lp-title__in lp-title__in--vide">Titre du cours</span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · jeu. 26 nov.</span><span class="lp-prev__t">Activité 3 — Les anticorps</span></div></div>
+<div class="lp-rows">
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Note</span><span class="lp-row__sum"><span class="lp-muted">Ajouter une note</span></span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row" data-on="6"><div class="lp-row__btn" id="fc-r-tab"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum"><span class="lp-todo">À préparer</span></span><span class="lp-row__chev">›</span></div><div class="lp-row__body repli" data-at="6"><div class="lp-choice"><span>Lier une activité</span><small>de la bibliothèque, ou sa correction</small></div><div class="lp-choice"><span>Tableau blanc</span><small>pages 16:9 en direct</small></div><div class="lp-choice"><span>Rédiger un cours</span><small>imprimable en A4</small></div><span class="lp-sub">Dernier tableau projeté avec la classe :</span><div class="carte-tb"><b>Activité 3 — Les anticorps</b><span>Séquence 2 — Le corps se défend · le 26 nov.</span></div></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-muted">À écrire</span></span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row" data-on="5"><div class="lp-row__btn" id="fc-r-surv"><span class="lp-row__lab">À surveiller</span><span class="lp-row__sum">2 élèves<span class="lp-muted"> · Zoé, Tom</span></span><span class="lp-row__chev">›</span></div><div class="lp-row__body repli" data-at="5"><div class="lp-stu"><span class="avatar">ZF</span><span>Zoé FA<small>3 absences</small></span></div><div class="lp-stu"><span class="avatar">TS</span><span>Tom SA<small>5 malus sur 12 séances</small></span></div></div></div>
+</div>
+<div class="lp-foot"><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
+                  </div>
+                </div></div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ fiche : titre du cours -->
+    <section class="fiche fiche--large" id="titre">
+      <div class="fiche__texte">
+        <h2>Titre du cours et cours précédent</h2>
+        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › en tête</span></p>
+        <p class="fiche__but">Donner un nom à chaque cours (« Activité 4 — La vaccination ») et retrouver, en le préparant, le titre du cours d'avant avec la même classe.</p>
+        <ol class="etapes">
+          <li data-cursor="#ti-v2" data-action="click" data-duration="3400">Ouvrir un cours à venir. Sous la classe, le jour, l'heure et la salle, la ligne « Titre du cours » attend son nom.</li>
+          <li data-cursor="#ti-rep" data-action="click" data-duration="3800">Un tableau est déjà posé sur ce cours et il n'a pas encore de titre : <span class="btn-nom">Reprendre « Activité 4 — La vaccination »</span> donne au cours le nom du tableau.</li>
+          <li data-cursor="#ti-v2" data-duration="3600">« Enregistré » s'affiche un instant. Le titre s'inscrit aussi dans la case du cours, sous la classe.</li>
+          <li data-cursor="#ti-in" data-action="click" data-duration="3600">Pour écrire ou changer le titre, cliquer dessus et taper. Entrée ou un clic ailleurs enregistre ; Échap annule.</li>
+          <li data-cursor="#ti-prev" data-duration="3800">En gris dessous : « Cours précédent », sa date et son titre, pour reprendre là où la classe s'est arrêtée.</li>
+        </ol>
+        <aside class="regles">
+          <h3>À savoir</h3>
+          <ul>
+            <li>Le cours précédent est le dernier cours de la même classe (et du même demi-groupe) qui a un titre, même dans une semaine qui n'est pas affichée. Sans titre écrit, c'est le nom du tableau posé sur ce cours qui sert.</li>
+            <li>Poser une activité sur un cours sans titre (<b>Lier une activité</b>, <b>Tableau blanc</b>) lui donne le nom de l'activité. Un titre déjà écrit n'est pas remplacé.</li>
+            <li>Effacer le titre et valider le retire. Cours passé ou annulé : le titre se lit, il ne se modifie plus.</li>
+            <li>Le titre ne fait pas de rappel : seule la note pour ce cours ressort sur le téléphone.</li>
+          </ul>
+        </aside>
+        <p class="liens">Voir aussi : <a href="#note">Note pour ce cours</a> · <a href="#case">Lire la case d'un cours</a></p>
+      </div>
+      <div class="scene">
+        <div class="scene__cadre"><div class="scene__fond">
+          <div class="ecran" data-w="1000" data-h="620">
+            <div class="fenetre">
+              <div class="fenetre__barre"><i></i><i></i><i></i><div class="fenetre__url">qwetsh.github.io/gestion-classe/</div></div>
+              <div class="app">
+                <aside class="gcs">
+<div class="gcs__marque" id="ti-marque"><b>GC</b><span>Gestion Classe</span></div>
+<div class="gcs__cherche" id="ti-search"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Rechercher</span><kbd>Ctrl K</kbd></div>
+<div class="gcs__it is-actif" id="ti-accueil"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H10v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></div>
+<div class="gcs__it" id="ti-cours"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v4h4M9 12h6M9 16h4"/></svg><span>Mes cours</span><i class="gcs__chev">›</i></div>
+<div class="gcs__it" id="ti-classes"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg><span>Classes</span><i class="gcs__chev">›</i></div>
+<div class="gcs__it" id="ti-evals"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 12l2 2 4-4"/></svg><span>Évaluations</span><i class="gcs__chev">›</i></div>
+<div class="gcs__it" id="ti-plus"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg><span>Plus</span><i class="gcs__chev">›</i></div>
+<div class="gcs__pied">
+<div class="gcs__pronote" id="ti-pronote"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span class="txt">Pronote non connecté</span><u class="txt">Connecter</u><span class="x txt" id="ti-pronote-x">×</span></div>
+<div class="gcs__petit" id="ti-guide"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M8 7h7M8 11h5"/></svg><span>Guide</span></div>
+<div class="gcs__petit" id="ti-reduire"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></svg><span>Réduire le menu</span></div>
+<div class="gcs__compte"><span class="gcs__ic" id="ti-cloche"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span class="gcs__ic" id="ti-reglages"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span><span class="gcs__av" id="ti-avatar">M</span></div>
+</div></aside>
+                <div class="app__main"><div class="app__corps ac-corps">
+                  <div class="ac-tete"><h1 id="ti-titre">Jeudi 26 novembre</h1><p id="ti-phrase">Demain, 4 séances. Commence par <b>3A</b>, 08:00.</p></div>
+                  <div class="mod-t"><b id="ti-mt">Cette semaine</b><span class="per">23 – 27 novembre</span><span class="esp"></span><span class="ib" id="ti-gear"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span><span class="ib" id="ti-prev">‹</span><span class="ib" id="ti-next">›</span></div>
+                  <div class="wtt">
+<div class="wtt__hh"></div>
+<div class="wtt__jh">lun <b>23</b></div>
+<div class="wtt__jh">mar <b>24</b></div>
+<div class="wtt__jh">mer <b>25</b></div>
+<div class="wtt__jh auj">jeu <b>26</b></div>
+<div class="wtt__jh">ven <b>27</b></div>
+<div class="wtt__h" style="height:396px"><span style="top:2px">8h</span><span style="top:38px">9h</span><span style="top:82px">10h</span><span style="top:126px">11h</span><span style="top:170px">12h</span><span style="top:214px">13h</span><span style="top:258px">14h</span><span style="top:302px">15h</span><span style="top:346px">16h</span></div>
+<div class="wtt__j">
+<div class="wc wc--passe" id="ti-l1" style="top:0.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3A</span></div>
+<div class="wc__s"><i></i>S2 · Activité 1</div>
+</div>
+<div class="wc wc--passe" id="ti-l2" style="top:44.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--4">4B</span></div>
+<div class="wc__s"><i></i>Séisme et failles</div>
+</div>
+<div class="wc wc--passe" id="ti-l3" style="top:95.3px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--5">5E</span></div>
+<div class="wc__s"><i></i>Météo du jour</div>
+</div>
+<div class="wc wc--passe" id="ti-l4" style="top:242.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--6">6A</span></div>
+<div class="wc__s"><i></i>faite</div>
+</div>
+<div class="wc wc--passe" id="ti-l5" style="top:286.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3B</span></div>
+<div class="wc__s"><i></i>S2 · Activité 1</div>
+</div>
+</div>
+<div class="wtt__j">
+<div class="wc wc--passe" id="ti-m1" style="top:0.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--5">5E</span></div>
+<div class="wc__s"><i></i>Climat</div>
+</div>
+<div class="wc wc--passe" id="ti-m2" style="top:95.3px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3A · G1</span></div>
+<div class="wc__s"><i></i>S2 · Activité 2</div>
+</div>
+<div class="wc wc--passe" id="ti-m3" style="top:139.3px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3A · G2</span></div>
+<div class="wc__s"><i></i>S2 · Activité 2</div>
+</div>
+<div class="wc wc--passe" id="ti-m4" style="top:286.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--4">4B</span></div>
+<div class="wc__s"><i></i>faite</div>
+</div>
+</div>
+<div class="wtt__j">
+<div class="wc wc--passe" id="ti-w1" style="top:0.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3B</span></div>
+<div class="wc__s"><i></i>S2 · Activité 2</div>
+</div>
+<div class="wc wc--passe" id="ti-w2" style="top:44.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--6">6A</span></div>
+</div>
+<div class="wc wc--passe" id="ti-w3" style="top:95.3px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--4">4B</span></div>
+<div class="wc__s"><i></i>Volcans</div>
+</div>
+<div class="wc wc--passe wc--nonrelie" id="ti-w4" style="top:139.3px;height:38.3px">
+<div class="wc__l"><span class="wc__p wc__p--brut">3°EP2</span></div>
+</div>
+</div>
+<div class="wtt__j auj">
+<div class="wc wc--passe" id="ti-j1" style="top:0.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--6">6A</span></div>
+<div class="wc__s"><i></i>faite</div>
+</div>
+<div class="wc wc--passe" id="ti-j2" style="top:44.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--5">5E</span></div>
+<div class="wc__s"><i></i>Climat</div>
+</div>
+<div class="wc wc--passe" id="ti-j3" style="top:95.3px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3B</span></div>
+<div class="wc__s"><i></i>S2 · Activité 3</div>
+</div>
+<div class="wc wc--passe" id="ti-j4" style="top:242.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3A</span></div>
+<div class="wc__s"><i></i>S2 · Activité 3</div>
+</div>
+<div class="wc wc--encours" id="ti-j5" style="top:344.7px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--4">4B</span><span class="wc__b">▤</span></div>
+</div>
+<div class="wtt__now" id="ti-now" style="top:381px"></div>
+</div>
+<div class="wtt__j">
+<div class="wc" id="ti-v1" style="top:0.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3A</span></div>
+</div>
+<div class="wc" id="ti-v2" data-on="1,3" style="top:44.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3B</span><span class="wc__b">▤</span></div>
+<div class="wc__t" data-from="3">Activité 4 — La vaccination</div>
+</div>
+<div class="wc wc--annule" id="ti-v3" style="top:95.3px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--5">5E</span><span class="wc__st">Annulé</span></div>
+</div>
+<div class="wc" id="ti-v4" style="top:242.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--6">6A</span></div>
+</div>
+<div class="wc" id="ti-v5" style="top:286.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--4">4B</span></div>
+</div>
+</div>
+</div>
+                  <div class="lp lp--3 glisse-droite" data-from="1" style="left:312px;top:56px">
+<div class="lp-head"><div class="lp-head__class">3B</div><div class="lp-head__when">Vendredi 27 novembre · 09:00 – 09:55 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="pile pile--bloc"><span data-at="1-2"><span class="lp-title__in lp-title__in--vide">Titre du cours</span></span><span data-from="3"><span class="lp-title__in" id="ti-in" data-on="4">Activité 4 — La vaccination</span></span></span><span class="lp-title__ok repli" data-at="3">Enregistré</span><span class="lien repli" id="ti-rep" data-at="1-2" data-on="2">Reprendre « Activité 4 — La vaccination »</span></div>
+<div class="lp-prev" id="ti-prev" data-on="5"><span class="lp-prev__l">Cours précédent · jeu. 26 nov.</span><span class="lp-prev__t">Activité 3 — Les anticorps</span></div></div>
+<div class="lp-rows">
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Note</span><span class="lp-row__sum"><span class="lp-muted">Ajouter une note</span></span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum">Activité 4 — La vaccination</span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-muted">À écrire</span></span><span class="lp-row__chev">›</span></div></div>
+</div>
+<div class="lp-foot"><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
                   </div>
                 </div></div>
               </div>
@@ -1457,24 +1670,27 @@
     <section class="fiche fiche--large" id="note">
       <div class="fiche__texte">
         <h2>Note pour ce cours</h2>
-        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › Note pour ce cours</span></p>
+        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › ligne Note</span></p>
         <p class="fiche__but">Écrire à l'avance un rappel pour un cours précis (rendre les copies, interrogation de 10 minutes…). Il ressort au moment du cours, sur l'accueil et sur le téléphone.</p>
         <ol class="etapes">
-          <li data-cursor="#no-v1" data-action="click">Ouvrir un cours à venir : la zone « Note pour ce cours » est déjà ouverte.</li>
-          <li data-cursor="#no-zone" data-duration="3600">Taper le rappel. <span class="btn-nom">Annuler</span> apparaît dès la première lettre.</li>
-          <li data-cursor="#no-enr" data-action="click">Cliquer <span class="btn-nom">Enregistrer</span> (ou Ctrl+Entrée). La note s'affiche, avec <b>Modifier</b>.</li>
-          <li data-cursor="#no-v1" data-duration="3400">Sur la case : une icône de bloc-notes, la première ligne, et un liseré ambre tant que la note n'est pas vue.</li>
-          <li data-cursor="#no-vu" data-action="click" data-duration="3400"><span class="btn-nom"><span class="ic ic-ok" aria-hidden="true"></span> Vu</span> (« Ne plus mettre en avant ») atténue la note ; <span class="btn-nom">Réactiver</span> la remet en avant.</li>
+          <li data-cursor="#no-v1" data-action="click">Ouvrir un cours à venir : la ligne « Note » dit « Ajouter une note ».</li>
+          <li data-cursor="#no-r-note" data-action="click" data-duration="3200">Cliquer la ligne : la zone de saisie s'ouvre.</li>
+          <li data-cursor="#no-zone" data-duration="3600">Taper le rappel.</li>
+          <li data-cursor="#no-enr" data-action="click">Cliquer <span class="btn-nom">Enregistrer</span> (ou Ctrl+Entrée). La note s'affiche, avec <b>Vu</b> et <b>Modifier</b>.</li>
+          <li data-cursor="#no-v1" data-duration="3400">Sur la case : la première ligne de la note et un liseré ambre, tant que la note n'est pas vue.</li>
+          <li data-cursor="#no-vu" data-action="click" data-duration="3400"><span class="btn-nom">Vu</span> (« Ne plus mettre en avant ») barre la note et l'atténue ; <span class="btn-nom">Remettre en avant</span> annule.</li>
+          <li data-cursor="#no-j5" data-action="click" data-duration="4400">Le jour du cours, une note pas encore vue est dépliée d'office à l'ouverture de la fiche ; pendant le cours, sa ligne passe sur fond orangé.</li>
         </ol>
         <aside class="regles">
           <h3>À savoir</h3>
           <ul>
             <li>Une note par cours, que l'emploi du temps vienne de Pronote ou de l'import. Elle ne crée pas de séance.</li>
-            <li>Pendant le cours, la section est mise en évidence tant que la note n'est pas vue. Le téléphone la retrouve grâce à la classe et au groupe.</li>
-            <li>Enregistrer un texte vide supprime la note ; une note modifiée redevient « non vue ». <b>Modifier</b> rouvre la zone avec Annuler, Supprimer et Enregistrer.</li>
-            <li>Un cours annulé ne prend pas de note.</li>
+            <li>Ligne fermée, la note se lit sur sa première ligne. Le téléphone la rappelle au début du cours (bandeau « Note pour ce cours »), en la retrouvant grâce à la classe et au groupe.</li>
+            <li><b>Modifier</b> rouvre la zone avec Supprimer, Annuler et Enregistrer. Enregistrer un texte vide supprime la note ; une note modifiée redevient « non vue ».</li>
+            <li>Cours passé : la note se lit seulement ; sans note, la ligne n'apparaît pas. Un cours annulé ne prend pas de note.</li>
           </ul>
         </aside>
+        <p class="liens">Voir aussi : <a href="#titre">Titre du cours</a> · <a href="../telephone/demarrer-une-seance.html">Démarrer une séance sur le téléphone</a></p>
       </div>
       <div class="scene">
         <div class="scene__cadre"><div class="scene__fond">
@@ -1580,15 +1796,16 @@
 <div class="wc__l"><span class="wc__p puce--3">3A</span></div>
 <div class="wc__s"><i></i>S2 · Activité 3</div>
 </div>
-<div class="wc wc--encours" id="no-j5" style="top:344.7px;height:38.3px">
+<div class="wc wc--encours" id="no-j5" data-on="7" style="top:344.7px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--4">4B</span><span class="wc__b">▤</span></div>
+<div class="wc__s wc__nt">Interro de 10 minutes</div><span class="wc__lis"></span>
 </div>
 <div class="wtt__now" id="no-now" style="top:381px"></div>
 </div>
 <div class="wtt__j">
-<div class="wc" id="no-v1" data-on="1-5" style="top:0.0px;height:38.3px">
+<div class="wc" id="no-v1" data-on="1-6" style="top:0.0px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3A</span></div>
-<div class="wc__s wc__nt" data-at="3-5">Rendre les copies de l'évaluation</div><span class="wc__lis" data-at="3-4"></span>
+<div class="wc__s wc__nt" data-from="5">Rendre les copies de l'évaluation</div><span class="wc__lis" data-at="5"></span>
 </div>
 <div class="wc wc--note" id="no-v2" style="top:44.0px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3B</span><span class="wc__b">▤</span></div>
@@ -1605,23 +1822,28 @@
 </div>
 </div>
 </div>
-                  <div class="pop glisse-droite" data-from="1" style="left:337px;top:70px">
-                    <div class="pop__tete"><span class="pop__t">3A</span><span class="pop__x">×</span></div>
-                    <div class="pop__s">Vendredi 27 novembre · 08:00 – 08:55 · B12</div>
-                    <div class="pop__sec"><div class="pop__lab">Note pour ce cours<span class="esp"></span><span class="lien pile" data-from="3" id="no-vu" data-on="5"><span data-at="3-4"><span class="ic ic-ok" aria-hidden="true"></span> Vu</span><span data-at="5">Réactiver</span></span></div>
-                      <div class="pile pile--bloc">
-                      <div data-to="2">
-                        <div class="zone" id="no-zone" data-on="2"><span class="pile"><span class="zone--vide" data-at="1">Ex. : rendre les copies, interro 10 min, faire passer Léa à l'oral…</span><span data-type="Rendre les copies de l'évaluation" data-type-at="2"></span></span></div>
-                        <div class="ligne" style="justify-content:flex-end;margin-top:6px"><span class="pb" data-at="2">Annuler</span><span class="pile"><span class="pb pb--p" style="opacity:.55" data-at="1">Enregistrer</span><span class="pb pb--p" id="no-enr" data-on="3" data-at="2-3">Enregistrer</span></span></div>
-                      </div>
-                      <div data-from="3"><div class="pile pile--bloc"><div data-at="3-4">Rendre les copies de l'évaluation</div><div data-at="5" style="color:var(--text-dim)">Rendre les copies de l'évaluation</div></div><span class="lien" style="font-size:11px">Modifier</span></div>
-                      </div>
-                    </div>
-                    <div class="pop__sec"><div class="pop__lab">Cahier de texte</div><span class="pb">Écrire l'entrée</span></div>
-                    <div class="pop__sec"><div class="pop__lab">Tableau du cours</div><div class="ligne"><span class="pb pb--plein">Rédiger un cours</span><span class="pb pb--plein">Tableau blanc</span></div></div>
-                    <div class="pop__btns"><span class="pb">Plan de classe</span><span class="pb">Élèves</span></div>
+                  <div class="lp lp--3 glisse-droite" data-to="6" style="left:312px;top:40px">
+<div class="lp-head"><div class="lp-head__class">3A</div><div class="lp-head__when">Vendredi 27 novembre · 08:00 – 08:55 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="lp-title__in lp-title__in--vide">Titre du cours</span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · jeu. 26 nov.</span><span class="lp-prev__t">Activité 3 — Les anticorps</span></div></div>
+<div class="lp-rows">
+<div class="lp-row" data-on="2-6"><div class="lp-row__btn" id="no-r-note"><span class="lp-row__lab">Note</span><span class="lp-row__sum"><span class="lp-muted" data-at="1-4">Ajouter une note</span></span><span class="lp-row__chev">›</span></div><div class="lp-row__body repli" data-at="2-4"><div class="zone" id="no-zone" data-on="3"><span class="pile"><span class="zone--vide" data-at="2">Ex. : rendre les copies, interro 10 min, faire passer Léa à l’oral…</span><span data-type="Rendre les copies de l'évaluation" data-type-at="3"></span></span></div><div class="lp-acts lp-acts--end"><span class="pb">Annuler</span><span class="pile"><span class="pb pb--p" style="opacity:.55" data-at="2">Enregistrer</span><span class="pb pb--p" id="no-enr" data-at="3-4" data-on="4">Enregistrer</span></span></div><span class="muet" style="font-size:11px">Rappelée sur le téléphone au début du cours. Ctrl + Entrée pour enregistrer.</span></div><div class="lp-row__body repli" data-at="5-6"><span class="pile pile--bloc"><span class="lp-note" data-at="5">Rendre les copies de l'évaluation</span><span class="lp-note lp-note--done" data-at="6">Rendre les copies de l'évaluation</span></span><div class="lp-acts"><span class="lien pile" id="no-vu" data-on="6"><span data-at="5">Vu</span><span data-at="6">Remettre en avant</span></span><span class="lien lien--muet">Modifier</span></div></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum"><span class="lp-todo">À préparer</span></span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-muted">À écrire</span></span><span class="lp-row__chev">›</span></div></div>
+</div>
+<div class="lp-foot"><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
                   </div>
-                  <div class="bulle bulle--droite" data-at="4" style="left:395px;top:30px">Icône, première ligne et liseré ambre sur la case</div>
+                  <div class="lp lp--4 glisse-gauche" data-at="7" style="left:168px;top:200px">
+<div class="lp-head"><div class="lp-head__class">4B<span class="pill pill--ind">En cours</span></div><div class="lp-head__when">Aujourd'hui · 15:50 – 16:45 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="lp-title__in">Activité 2 — Volcans et séismes</span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · mer. 25 nov.</span><span class="lp-prev__t">Activité 1 — Les volcans</span></div></div>
+<div class="lp-rows">
+<div class="lp-row lp-row--open lp-row--live"><div class="lp-row__btn"><span class="lp-row__lab">Note</span><span class="lp-row__sum"></span><span class="lp-row__chev">›</span></div><div class="lp-row__body"><span class="lp-note">Interro de 10 minutes</span><div class="lp-acts"><span class="lien">Vu</span><span class="lien lien--muet">Modifier</span></div></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum">Activité 2 — Volcans et séismes</span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-muted">À écrire</span></span><span class="lp-row__chev">›</span></div></div>
+</div>
+<div class="lp-foot"><span class="pb pb--p">Lancer la séance</span><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
+                  </div>
                 </div></div>
               </div>
             </div>
@@ -1634,23 +1856,24 @@
     <section class="fiche fiche--large" id="cahier">
       <div class="fiche__texte">
         <h2>Cahier de texte du cours</h2>
-        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › Cahier de texte</span></p>
+        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › ligne Cahier</span></p>
         <p class="fiche__but">Lire, écrire ou retoucher l'entrée de cahier de texte de ce cours, souvent préparée par Claude avec la séance, puis la copier pour la coller dans Pronote.</p>
         <ol class="etapes">
-          <li data-cursor="#ct-v2" data-action="click" data-duration="3200">Dans la fiche du cours, la section « Cahier de texte » montre le début de l'entrée et la pastille <b>À recopier</b>.</li>
-          <li data-cursor="#ct-res" data-action="click" data-duration="3200">Cliquer le résumé : la fenêtre « Cahier de texte · 3B » s'ouvre.</li>
+          <li data-cursor="#ct-v2" data-action="click" data-duration="3600">Dans la fiche du cours, la ligne « Cahier » dit où en est l'entrée : « À écrire », « À recopier dans Pronote » (orange) ou « Recopiée dans Pronote » (vert).</li>
+          <li data-cursor="#ct-r-cahier" data-action="click" data-duration="3400">Cliquer la ligne : le début de l'entrée, <span class="btn-nom">Copier pour Pronote</span> et <span class="btn-nom">Tout le cahier</span>.</li>
+          <li data-cursor="#ct-res" data-action="click" data-duration="3200">Cliquer le texte : la fiche se ferme et la fenêtre « Cahier de texte · 3B » s'ouvre.</li>
           <li data-cursor="#ct-zone" data-duration="3600">En tête, la date, l'heure et la provenance (« préparée par Claude », « écrite dans l'application »). Retoucher le texte dans la grande zone.</li>
-          <li data-cursor="#ct-copier" data-action="click" data-duration="3400"><span class="btn-nom">Copier pour Pronote</span> enregistre, copie le texte et marque l'entrée recopiée : « Entrée copiée : à coller dans Pronote. »</li>
-          <li data-cursor="#ct-pill" data-duration="3400">Coller dans Pronote. La pastille est passée à <b><span class="ic ic-ok" aria-hidden="true"></span> Copiée</b> ; un clic dessus remet l'entrée « à recopier ».</li>
+          <li data-cursor="#ct-copier" data-action="click" data-duration="3600"><span class="btn-nom">Copier pour Pronote</span> enregistre, copie le texte et marque l'entrée recopiée : « Entrée copiée : à coller dans Pronote. » Coller ensuite dans Pronote.</li>
+          <li data-cursor="#ct-v2" data-action="click" data-duration="3800">Rouvrir la fiche : la ligne dit « Recopiée dans Pronote », en vert. Le bouton <span class="btn-nom">Copier pour Pronote</span> de la ligne copie aussi l'entrée, sans ouvrir la fenêtre.</li>
         </ol>
         <aside class="regles">
           <h3>À savoir</h3>
           <ul>
-            <li>Sans entrée, le bouton s'appelle <span class="btn-nom">Écrire l'entrée</span>. <span class="btn-nom">Tout le cahier</span> ouvre le cahier de texte de la classe.</li>
-            <li>Une entrée par cours. La retoucher la remet « à recopier ». Une entrée vide ne s'enregistre pas.</li>
+            <li>Sans entrée, la ligne dit « À écrire » (en orange une fois le cours passé) et propose <span class="btn-nom">Écrire l'entrée</span>. <span class="btn-nom">Tout le cahier</span> ouvre le cahier de texte de la classe.</li>
+            <li>Une entrée par cours. La retoucher la remet « à recopier ». Une entrée vide ne s'enregistre pas. Dans la fenêtre, un clic sur la pastille « Copiée » remet l'entrée « à recopier ».</li>
             <li>Fermer avec des modifications non enregistrées demande « Abandonner les modifications ? ».</li>
-            <li><span class="btn-nom">Supprimer</span> retire l'entrée de l'application, pas de Pronote.</li>
-            <li>Si le navigateur refuse la copie : « Copie refusée par le navigateur. »</li>
+            <li><span class="btn-nom">Supprimer</span> retire l'entrée de l'application, pas de Pronote. Un cours annulé n'a pas de ligne Cahier.</li>
+            <li>Si le navigateur refuse la copie, un message le dit : coller alors le texte à la main.</li>
           </ul>
         </aside>
         <p class="liens">Voir aussi : <a href="cahier-de-texte.html">Cahier de texte</a></p>
@@ -1660,7 +1883,7 @@
           <div class="ecran" data-w="1000" data-h="620">
             <div class="fenetre">
               <div class="fenetre__barre"><i></i><i></i><i></i><div class="fenetre__url">qwetsh.github.io/gestion-classe/</div></div>
-              <div class="app" style="position:relative">
+              <div class="app">
                 <aside class="gcs">
 <div class="gcs__marque" id="ct-marque"><b>GC</b><span>Gestion Classe</span></div>
 <div class="gcs__cherche" id="ct-search"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Rechercher</span><kbd>Ctrl K</kbd></div>
@@ -1768,7 +1991,7 @@
 <div class="wc" id="ct-v1" style="top:0.0px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3A</span></div>
 </div>
-<div class="wc wc--note" id="ct-v2" data-on="1-5" style="top:44.0px;height:38.3px">
+<div class="wc wc--note" id="ct-v2" data-on="1-2,6" style="top:44.0px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3B</span><span class="wc__b">▤</span></div>
 <div class="wc__s wc__nt">Rendre les copies</div>
 </div>
@@ -1783,22 +2006,24 @@
 </div>
 </div>
 </div>
-                  <div class="pop glisse-droite" data-from="1" style="left:337px;top:100px">
-                    <div class="pop__tete"><span class="pop__t">3B</span><span class="pop__x">×</span></div>
-                    <div class="pop__s">Vendredi 27 novembre · 09:00 – 09:55 · B12</div>
-                    <div class="pop__sec"><div class="pop__lab">Note pour ce cours</div>Rendre les copies</div>
-                    <div class="pop__sec"><div class="pop__lab">Cahier de texte<span class="pile"><span class="pill pill--amb" data-to="4">À recopier</span><span class="pill pill--pos" id="ct-pill" data-from="5" data-on="5"><span class="ic ic-ok" aria-hidden="true"></span> Copiée</span></span></div>
-                      <div id="ct-res" style="color:var(--text-muted)">Le corps se défend — séquence 2, séance 4 : la vaccination…</div>
-                      <div class="liens-l"><span class="lien">Copier pour Pronote</span><span class="lien">Tout le cahier</span></div></div>
-                    <div class="pop__sec"><div class="pop__lab">Tableau du cours</div><div class="carte-tb"><b>Activité 4 — La vaccination</b><span>modifié le 25 nov.</span></div></div>
+                  <div class="lp lp--3 glisse-droite" data-at="1-2,6" style="left:312px;top:56px">
+<div class="lp-head"><div class="lp-head__class">3B</div><div class="lp-head__when">Vendredi 27 novembre · 09:00 – 09:55 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="lp-title__in">Activité 4 — La vaccination</span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · jeu. 26 nov.</span><span class="lp-prev__t">Activité 3 — Les anticorps</span></div></div>
+<div class="lp-rows">
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Note</span><span class="lp-row__sum">Rendre les copies</span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum">Activité 4 — La vaccination</span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row" data-on="2"><div class="lp-row__btn" id="ct-r-cahier"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="pile"><span class="lp-todo" data-at="1-2">À recopier dans Pronote</span><span class="lp-ok" data-at="6">Recopiée dans Pronote</span></span></span><span class="lp-row__chev">›</span></div><div class="lp-row__body repli" data-at="2"><div class="carte-tb" id="ct-res"><span style="color:var(--text-muted);font-size:11.5px">Le corps se défend — séquence 2, séance 4 : la vaccination…</span></div><div class="lp-acts"><span class="pb pb--p">Copier pour Pronote</span><span class="lien lien--muet">Tout le cahier</span></div></div></div>
+</div>
+<div class="lp-foot"><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
                   </div>
                 </div></div>
-                <div class="gc-voile" data-at="2-4"></div>
-                <div class="gc-modale zoom" data-at="2-4" style="left:170px;top:40px;width:660px;height:500px">
+                <div class="gc-voile" data-at="3-5"></div>
+                <div class="gc-modale zoom" data-at="3-5" style="left:170px;top:40px;width:660px;height:500px">
                   <div class="gc-modale__tete">Cahier de texte · 3B<span class="x">×</span></div>
                   <div class="gc-modale__corps">
-                    <div class="ligne" style="margin-bottom:8px"><span class="muet" style="font-size:12.5px">vendredi 27 novembre · 09:00 · préparée par Claude</span><span class="pile"><span class="pill pill--amb" data-at="2-3">À recopier</span><span class="pill pill--pos" data-at="4"><span class="ic ic-ok" aria-hidden="true"></span> Copiée le 26 nov.</span></span></div>
-                    <div class="zone" id="ct-zone" data-on="3" style="height:318px;line-height:1.55;font-size:12px;white-space:pre-line">Le corps se défend — séquence 2, séance 4 : la vaccination
+                    <div class="ligne" style="margin-bottom:8px"><span class="muet" style="font-size:12.5px">vendredi 27 novembre · 09:00 · préparée par Claude</span><span class="pile"><span class="pill pill--amb" data-at="3-4">À recopier</span><span class="pill pill--pos" data-at="5"><span class="ic ic-ok" aria-hidden="true"></span> Copiée le 26 nov.</span></span></div>
+                    <div class="zone" id="ct-zone" data-on="4" style="height:318px;line-height:1.55;font-size:12px;white-space:pre-line">Le corps se défend — séquence 2, séance 4 : la vaccination
 TRAVAIL EFFECTUÉ EN CLASSE
 - Activité 4 : comparer deux courbes de production d'anticorps.
 - Mise en commun et trace écrite.
@@ -1806,9 +2031,9 @@ COMPÉTENCES TRAVAILLÉES
 - Interpréter des résultats et en tirer des conclusions.
 - Communiquer par un texte argumenté.</div>
                   </div>
-                  <div class="gc-modale__pied"><span class="b b--danger" style="margin-right:auto">Supprimer</span><span class="b b--fantome">Fermer</span><span class="b b--fantome">Enregistrer</span><span class="b" id="ct-copier" data-on="4">Copier pour Pronote</span></div>
+                  <div class="gc-modale__pied"><span class="b b--danger" style="margin-right:auto">Supprimer</span><span class="b b--fantome">Fermer</span><span class="b b--fantome">Enregistrer</span><span class="b" id="ct-copier" data-on="5">Copier pour Pronote</span></div>
                 </div>
-                <div class="gtoast glisse-bas" data-at="4"><b><span class="ic ic-ok" aria-hidden="true"></span></b>Entrée copiée : à coller dans Pronote.<span class="x">×</span></div>
+                <div class="gtoast glisse-bas" data-at="5"><b><span class="ic ic-ok" aria-hidden="true"></span></b>Entrée copiée : à coller dans Pronote.<span class="x">×</span></div>
               </div>
             </div>
           </div>
@@ -1820,15 +2045,16 @@ COMPÉTENCES TRAVAILLÉES
     <section class="fiche fiche--large" id="creer">
       <div class="fiche__texte">
         <h2>Rédiger un cours ou ouvrir un tableau blanc</h2>
-        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › Tableau du cours</span></p>
+        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › ligne Tableau</span></p>
         <p class="fiche__but">Préparer le support d'un cours à venir directement depuis le calendrier : un cours rédigé, un tableau blanc pour une activité, ou la copie du tableau d'une autre classe.</p>
         <ol class="etapes">
-          <li data-cursor="#cr-v1" data-action="click">Ouvrir un cours à venir sans tableau : la section « Tableau du cours » propose deux départs.</li>
-          <li data-cursor="#cr-red" data-duration="3600"><span class="btn-nom">Rédiger un cours</span> crée un cours vide nommé « 3A · ven. 27 nov. » et l'ouvre dans l'éditeur de cours, rédigé comme dans Word, imprimable en A4.</li>
-          <li data-cursor="#cr-copie" data-duration="3400">« ou partir d'une copie du tableau de : » propose les tableaux d'autres cours du même niveau, du plus proche au plus lointain.</li>
-          <li data-cursor="#cr-tb" data-action="click" data-duration="3200"><span class="btn-nom">Tableau blanc</span> (pages 16:9 pour écrire en direct) demande d'abord : « Quelle activité ? ».</li>
-          <li data-cursor="#cr-sug1" data-duration="3800">En tête, des suggestions tirées du dernier tableau projeté : « Correction de la dernière activité », « Suite de la séquence ». Dessous : la recherche, <b>Toutes les activités</b>, <b>Tableau vide</b>.</li>
-          <li data-cursor="#cr-sug1" data-action="click" data-duration="3400">Choisir : un tableau blanc vide au nom de l'activité est créé et s'ouvre avec l'interface de classe.</li>
+          <li data-cursor="#cr-v1" data-action="click">Ouvrir un cours à venir sans tableau : la ligne « Tableau » dit « À préparer ».</li>
+          <li data-cursor="#cr-r-tab" data-action="click" data-duration="3800">Cliquer la ligne : trois départs, le dernier tableau projeté avec la classe et, s'il y en a, les tableaux d'autres cours du même niveau.</li>
+          <li data-cursor="#cr-red" data-duration="3800"><span class="btn-nom">Rédiger un cours</span> crée un cours vide nommé « 3A · ven. 27 nov. » et l'ouvre dans l'éditeur de cours, rédigé comme dans Word, imprimable en A4.</li>
+          <li data-cursor="#cr-copie" data-duration="3800">« Ou partir d'une copie du tableau de : » propose jusqu'à trois tableaux d'autres cours du même niveau, du plus proche au plus lointain. La copie s'ouvre en préparation.</li>
+          <li data-cursor="#cr-tb" data-action="click" data-duration="3600"><span class="btn-nom">Tableau blanc</span> (pages 16:9 pour écrire en direct) ouvre une fenêtre au centre de l'écran : « Tableau blanc : quelle activité ? ».</li>
+          <li data-cursor="#cr-sug1" data-duration="4400">En tête, des suggestions tirées du dernier tableau projeté : « Correction de la dernière activité », « Suite de la séquence ». Dessous, la recherche et toutes les activités du niveau, par séquence ; <b>Tableau vide</b> tout en bas.</li>
+          <li data-cursor="#cr-sug1" data-action="click" data-duration="3800">Choisir : un tableau blanc au nom de l'activité est créé et s'ouvre avec l'interface de classe. Le cours prend ce nom s'il n'a pas encore de titre.</li>
         </ol>
         <aside class="regles">
           <h3>À savoir</h3>
@@ -1836,7 +2062,7 @@ COMPÉTENCES TRAVAILLÉES
             <li>Si la classe a vu une activité qui a une correction, la correction est proposée d'abord ; si elle a vu la correction, la suite.</li>
             <li>La liste ne montre que les activités et évaluations du niveau de la classe rangées dans une séquence. Le niveau se lit dans le nom de la classe (« 3A » : 3e).</li>
             <li>Une copie du tableau d'un autre cours s'ouvre en préparation ; un tableau blanc neuf s'ouvre en mode classe.</li>
-            <li>Un cours ne porte qu'un tableau : une seconde création échoue (« Ce cours a déjà un tableau »).</li>
+            <li>La fenêtre se ferme par sa croix ou Échap ; la fiche reste ouverte derrière. Un cours ne porte qu'un tableau : une seconde création échoue (« Ce cours a déjà un tableau »).</li>
           </ul>
         </aside>
         <p class="liens">Voir aussi : <a href="editeur-de-cours.html">Éditeur de cours</a> · <a href="tableau-blanc.html">Tableau blanc</a></p>
@@ -1951,7 +2177,7 @@ COMPÉTENCES TRAVAILLÉES
 <div class="wtt__now" id="cr-now" style="top:381px"></div>
 </div>
 <div class="wtt__j">
-<div class="wc" id="cr-v1" data-on="1-6" style="top:0.0px;height:38.3px">
+<div class="wc" id="cr-v1" data-on="1" style="top:0.0px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3A</span></div>
 </div>
 <div class="wc wc--note" id="cr-v2" style="top:44.0px;height:38.3px">
@@ -1969,29 +2195,31 @@ COMPÉTENCES TRAVAILLÉES
 </div>
 </div>
 </div>
-                  <div class="pop glisse-droite" data-from="1" style="left:337px;top:60px">
-                    <div class="pop__tete"><span class="pop__t">3A</span><span class="pop__x">×</span></div>
-                    <div class="pop__s">Vendredi 27 novembre · 08:00 – 08:55 · B12</div>
-                    <div class="pop__sec"><div class="pop__lab">Note pour ce cours</div><div class="zone zone--vide" style="min-height:30px">Ex. : rendre les copies, interro 10 min…</div></div>
-                    <div class="pop__sec"><div class="pop__lab">Tableau du cours</div>
-                      <div class="pile pile--bloc"><div data-to="3">
-                        <div class="ligne"><span class="pb pb--plein" id="cr-red" data-on="2"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M15 3v4h4"/></svg>Rédiger un cours</span><span class="pb pb--plein" id="cr-tb" data-on="4"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg>Tableau blanc</span></div>
-                        <div class="ligne" style="margin-top:5px"><span class="pb pb--plein">Lier une activité</span></div>
-                        <div id="cr-copie" style="margin-top:7px;font-size:11.5px;color:var(--text-muted)">ou partir d'une copie du tableau de : <span class="lien">Activité 4 — La vaccination</span></div>
-                      </div>
-                      <div data-from="4" class="glisse-haut">
-                        <b>Quelle activité ?</b>
-                        <div class="act" id="cr-sug1" data-on="6"><i>Correction de la dernière activité</i><b>Correction — Activité 3 — Les anticorps</b><span>S2 — Le corps se défend</span></div>
-                        <div class="act"><i>Suite de la séquence</i><b>Activité 4 — La vaccination</b><span>S2 — Le corps se défend</span></div>
-                        <div class="champ-p">Chercher une activité…</div>
-                        <div class="liens-l"><span class="lien">Toutes les activités</span><span class="lien">Tableau vide</span><span class="lien" style="color:var(--text-muted)">Annuler</span></div>
-                        <div class="pill pill--ind" data-at="6" style="margin-top:6px">Création…</div>
-                      </div></div>
-                    </div>
-                    <div class="pop__btns"><span class="pb">Plan de classe</span><span class="pb">Élèves</span></div>
+                  <div class="lp lp--3 glisse-droite" data-from="1" style="left:312px;top:30px">
+<div class="lp-head"><div class="lp-head__class">3A</div><div class="lp-head__when">Vendredi 27 novembre · 08:00 – 08:55 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="lp-title__in lp-title__in--vide">Titre du cours</span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · jeu. 26 nov.</span><span class="lp-prev__t">Activité 3 — Les anticorps</span></div></div>
+<div class="lp-rows">
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Note</span><span class="lp-row__sum"><span class="lp-muted">Ajouter une note</span></span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row" data-on="2-7"><div class="lp-row__btn" id="cr-r-tab"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum"><span class="lp-todo">À préparer</span></span><span class="lp-row__chev">›</span></div><div class="lp-row__body repli" data-at="2-7"><div class="lp-choice"><span>Lier une activité</span><small>de la bibliothèque, ou sa correction</small></div><div class="lp-choice" id="cr-tb" data-on="5"><span>Tableau blanc</span><small>pages 16:9 en direct</small></div><div class="lp-choice" id="cr-red" data-on="3"><span>Rédiger un cours</span><small>imprimable en A4</small></div><span class="lp-sub">Dernier tableau projeté avec la classe :</span><div class="carte-tb"><b>Activité 3 — Les anticorps</b><span>Séquence 2 — Le corps se défend · le 26 nov.</span></div><span class="lp-sub">Ou partir d’une copie du tableau de :</span><span class="lien" id="cr-copie" data-on="4">Activité 4 — La vaccination</span></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-muted">À écrire</span></span><span class="lp-row__chev">›</span></div></div>
+</div>
+<div class="lp-foot"><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
                   </div>
-                  <div class="infob" data-at="2" style="left:340px;top:30px">Rédigé comme dans Word, imprimable en A4</div>
                 </div></div>
+                <div class="gc-voile" data-at="5-7"></div>
+                <div class="gc-modale zoom" data-at="5-7" style="left:160px;top:26px;width:680px;height:546px">
+<div class="gc-modale__tete">Tableau blanc : quelle activité ? · 3A<span class="x">×</span></div>
+<div class="gc-modale__corps">
+<p class="muet" style="margin:0 0 10px">vendredi 27 novembre à 08:00 · bibliothèque 3e</p>
+<div class="pick-s" id="cr-sug1" data-on="7"><b>Activité 3 — Les anticorps</b><span>Correction de la dernière activité · Le corps se défend</span></div>
+<div class="pick-s"><b>Activité 4 — La vaccination</b><span>Suite de la séquence · Le corps se défend</span></div>
+<div class="champ-p" style="margin-top:8px;height:30px">Chercher une activité…</div>
+<div class="pick-ch">Séquence 2 — Le corps se défend</div><div class="pick-r"><b>Activité 1 — Le monde microbien</b><span>fiche · correction</span></div><div class="pick-r"><b>Activité 2 — La réaction inflammatoire</b><span>fiche · documents · correction</span></div><div class="pick-r"><b>Activité 3 — Les anticorps</b><span>fiche · correction</span></div><div class="pick-r"><b>Activité 4 — La vaccination</b><span>fiche · documents · correction</span></div>
+<div class="pick-ch">Séquence 3 — L'hérédité</div><div class="pick-r"><b>Activité 1 — Les chromosomes</b><span>fiche · correction</span></div>
+<div class="lp-acts" style="margin-top:8px"><span class="lien">Tableau vide</span></div></div>
+                </div>
+                <div class="bulle bulle--haut" data-at="7" style="left:560px;top:180px">Le tableau blanc s'ouvre au nom de l'activité</div>
               </div>
             </div>
           </div>
@@ -2003,21 +2231,22 @@ COMPÉTENCES TRAVAILLÉES
     <section class="fiche fiche--large" id="lier">
       <div class="fiche__texte">
         <h2>Lier une activité</h2>
-        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › Lier une activité</span></p>
+        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › ligne Tableau › Lier une activité</span></p>
         <p class="fiche__but">Poser sur ce cours le document déjà préparé d'une activité de la bibliothèque, la fiche ou sa correction, écrans compris, sans rien refaire.</p>
         <ol class="etapes">
           <li data-cursor="#li-v1" data-action="click">Ouvrir un cours à venir sans tableau.</li>
-          <li data-cursor="#li-lier" data-action="click" data-duration="3200">Cliquer <span class="btn-nom">Lier une activité</span> : « Quelle activité lier ? » propose des suggestions, une recherche et <b>Toutes les activités</b>.</li>
-          <li data-cursor="#li-act" data-action="click" data-duration="3800">Choisir l'activité. « Quel tableau ? » propose <b>Activité</b> et <b>Correction</b> (« Sujet » et « Corrigé » pour une évaluation) ; le choix conseillé est en indigo.</li>
-          <li data-cursor="#li-corr" data-action="click" data-duration="3200">Cliquer le rôle : « Liaison… », puis « Correction liée au cours. »</li>
-          <li data-cursor="#li-v1" data-duration="3400">La fiche reste ouverte : la section devient « Tableau du cours », et la case porte <b>▤</b>.</li>
+          <li data-cursor="#li-r-tab" data-action="click">Déplier la ligne « Tableau ».</li>
+          <li data-cursor="#li-lier" data-action="click" data-duration="3600">Cliquer <span class="btn-nom">Lier une activité</span> : une fenêtre s'ouvre au centre, avec des suggestions, la recherche et toutes les activités du niveau.</li>
+          <li data-cursor="#li-act" data-action="click" data-duration="4000">Choisir l'activité. « Quel tableau ? » propose <b>Activité</b> et <b>Correction</b> (<b>Sujet</b> et <b>Correction</b> pour une évaluation) ; le choix conseillé est en indigo.</li>
+          <li data-cursor="#li-corr" data-action="click" data-duration="3200">Cliquer le rôle : « Liaison… », puis la fenêtre se ferme : « Correction liée au cours. »</li>
+          <li data-cursor="#li-v1" data-duration="4000">La ligne « Tableau » montre le tableau posé, la case prend <b>▤</b>, et le cours, qui n'avait pas de titre, prend celui de l'activité.</li>
         </ol>
         <aside class="regles">
           <h3>À savoir</h3>
           <ul>
             <li>Le cours reçoit sa propre copie (pages, cours rédigé, écrans), qui garde le titre et la séquence de l'original : la bibliothèque n'est pas touchée.</li>
             <li>Un rôle absent de la bibliothèque est grisé (« Pas de correction dans la bibliothèque pour cette activité »).</li>
-            <li><span class="btn-nom">◀ Autre activité</span> revient à la liste.</li>
+            <li><span class="btn-nom">◀ Autre activité</span> revient à la liste ; <span class="btn-nom">Annuler</span> ferme la fenêtre. Un titre déjà écrit n'est pas remplacé.</li>
             <li>C'est, à la main, ce que fait Claude quand on lui demande de préparer la semaine.</li>
           </ul>
         </aside>
@@ -2133,8 +2362,9 @@ COMPÉTENCES TRAVAILLÉES
 <div class="wtt__now" id="li-now" style="top:381px"></div>
 </div>
 <div class="wtt__j">
-<div class="wc" id="li-v1" data-on="1-5" style="top:0.0px;height:38.3px">
-<div class="wc__l"><span class="wc__p puce--3">3A</span><span class="wc__b" data-from="5">▤</span></div>
+<div class="wc" id="li-v1" data-on="1,6" style="top:0.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3A</span><span class="wc__b" data-from="6">▤</span></div>
+<div class="wc__t" data-from="6">Activité 3 — Les anticorps (correction)</div>
 </div>
 <div class="wc wc--note" id="li-v2" style="top:44.0px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3B</span><span class="wc__b">▤</span></div>
@@ -2151,38 +2381,42 @@ COMPÉTENCES TRAVAILLÉES
 </div>
 </div>
 </div>
-                  <div class="pop glisse-droite" data-from="1" style="left:337px;top:60px">
-                    <div class="pop__tete"><span class="pop__t">3A</span><span class="pop__x">×</span></div>
-                    <div class="pop__s">Vendredi 27 novembre · 08:00 – 08:55 · B12</div>
-                    <div class="pop__sec"><div class="pop__lab">Tableau du cours</div>
-                      <div class="pile pile--bloc"><div data-at="1">
-                        <div class="ligne"><span class="pb pb--plein">Rédiger un cours</span><span class="pb pb--plein">Tableau blanc</span></div>
-                        <div class="ligne" style="margin-top:5px"><span class="pb pb--plein" id="li-lier" data-on="2">Lier une activité</span></div>
-                      </div>
-                      <div data-at="2" class="glisse-haut">
-                        <b>Quelle activité lier ?</b>
-                        <div class="act" id="li-act" data-on="3"><i>Correction de la dernière activité</i><b>Activité 3 — Les anticorps</b><span>S2 — Le corps se défend</span></div>
-                        <div class="act"><i>Suite de la séquence</i><b>Activité 4 — La vaccination</b><span>S2 — Le corps se défend</span></div>
-                        <div class="champ-p">Chercher une activité…</div>
-                        <div class="liens-l"><span class="lien">Toutes les activités</span><span class="lien" style="color:var(--text-muted)">Annuler</span></div>
-                      </div>
-                      <div data-at="3-4" class="glisse-haut">
-                        <b>Quel tableau ?</b>
-                        <div style="margin:3px 0 6px"><b style="font-size:12px">Activité 3 — Les anticorps</b><br><span class="muet">S2 — Le corps se défend</span></div>
-                        <div class="ligne"><span class="pb pb--plein">Activité</span><span class="pb pb--plein pb--p" id="li-corr" data-on="4">Correction</span></div>
-                        <p class="muet" style="margin:6px 0 4px">Le cours reçoit sa propre copie, écrans compris : la bibliothèque n'est pas touchée.</p>
-                        <span class="lien">◀ Autre activité</span>
-                        <div class="pill pill--ind" data-at="4" style="margin-left:8px">Liaison…</div>
-                      </div>
-                      <div data-at="5" class="glisse-haut">
-                        <div class="carte-tb"><b>Correction — Activité 3 — Les anticorps</b><span>modifié le 26 nov.</span></div>
-                        <div class="liens-l"><span class="lien">▶ Essayer</span><span class="lien">Copier pour les autres 3e…</span><span class="lien" style="color:var(--text-muted)">Supprimer</span></div>
-                      </div></div>
-                    </div>
-                    <div class="pop__btns"><span class="pb">Plan de classe</span><span class="pb">Élèves</span></div>
+                  <div class="lp lp--3 glisse-droite" data-from="1" style="left:312px;top:30px">
+<div class="lp-head"><div class="lp-head__class">3A</div><div class="lp-head__when">Vendredi 27 novembre · 08:00 – 08:55 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="pile pile--bloc"><span data-to="5"><span class="lp-title__in lp-title__in--vide">Titre du cours</span></span><span data-from="6"><span class="lp-title__in">Activité 3 — Les anticorps (correction)</span></span></span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · jeu. 26 nov.</span><span class="lp-prev__t">Activité 3 — Les anticorps</span></div></div>
+<div class="lp-rows">
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Note</span><span class="lp-row__sum"><span class="lp-muted">Ajouter une note</span></span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row" data-on="2-6"><div class="lp-row__btn" id="li-r-tab"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum"><span class="lp-todo" data-to="5">À préparer</span></span><span class="lp-row__chev">›</span></div><div class="lp-row__body repli" data-at="2-5"><div class="lp-choice" id="li-lier" data-on="3"><span>Lier une activité</span><small>de la bibliothèque, ou sa correction</small></div><div class="lp-choice"><span>Tableau blanc</span><small>pages 16:9 en direct</small></div><div class="lp-choice"><span>Rédiger un cours</span><small>imprimable en A4</small></div><span class="lp-sub">Dernier tableau projeté avec la classe :</span><div class="carte-tb"><b>Activité 3 — Les anticorps</b><span>Séquence 2 — Le corps se défend · le 26 nov.</span></div></div><div class="lp-row__body repli" data-at="6"><div class="carte-tb"><b>Activité 3 — Les anticorps (correction)</b><span>Cours rédigé · modifié le 26 nov.</span></div><div class="lp-acts"><span class="pb">▶ Essayer</span><span class="lien">Copier pour les autres 3e…</span><span class="lien lien--muet">Retirer du cours</span></div></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-muted">À écrire</span></span><span class="lp-row__chev">›</span></div></div>
+</div>
+<div class="lp-foot"><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
                   </div>
-                  <div class="gtoast glisse-bas" data-at="5"><b><span class="ic ic-ok" aria-hidden="true"></span></b>Correction liée au cours.<span class="x">×</span></div>
                 </div></div>
+                <div class="gc-voile" data-at="3-5"></div>
+                <div class="gc-modale zoom" data-at="3" style="left:160px;top:26px;width:680px;height:546px">
+<div class="gc-modale__tete">Lier une activité · 3A<span class="x">×</span></div>
+<div class="gc-modale__corps">
+<p class="muet" style="margin:0 0 10px">vendredi 27 novembre à 08:00 · bibliothèque 3e</p>
+<div class="pick-s" id="li-act" data-on="4"><b>Activité 3 — Les anticorps</b><span>Correction de la dernière activité · Le corps se défend</span></div>
+<div class="pick-s"><b>Activité 4 — La vaccination</b><span>Suite de la séquence · Le corps se défend</span></div>
+<div class="champ-p" style="margin-top:8px;height:30px">Chercher une activité…</div>
+<div class="pick-ch">Séquence 2 — Le corps se défend</div><div class="pick-r"><b>Activité 1 — Le monde microbien</b><span>fiche · correction</span></div><div class="pick-r"><b>Activité 2 — La réaction inflammatoire</b><span>fiche · documents · correction</span></div><div class="pick-r"><b>Activité 3 — Les anticorps</b><span>fiche · correction</span></div><div class="pick-r"><b>Activité 4 — La vaccination</b><span>fiche · documents · correction</span></div>
+<div class="pick-ch">Séquence 3 — L'hérédité</div><div class="pick-r"><b>Activité 1 — Les chromosomes</b><span>fiche · correction</span></div>
+</div>
+                </div>
+                <div class="gc-modale" data-at="4-5" style="left:160px;top:26px;width:680px">
+<div class="gc-modale__tete">Lier une activité · 3A<span class="x">×</span></div>
+<div class="gc-modale__corps">
+<p class="muet" style="margin:0 0 10px">vendredi 27 novembre à 08:00 · bibliothèque 3e</p>
+<div class="ligne" style="justify-content:space-between"><b style="font-size:12.5px;color:var(--text-dim)">Quel tableau ?</b><span class="lien lien--muet">Annuler</span></div>
+<div style="margin:8px 0 10px"><b style="font-size:14px;display:block">Activité 3 — Les anticorps</b><span class="muet">Le corps se défend</span></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span class="pb" style="height:32px;font-size:12.5px">Activité</span><span class="pb pb--p" id="li-corr" data-on="5" style="height:32px;font-size:12.5px"><span class="pile"><span data-at="4">Correction</span><span data-at="5">Liaison…</span></span></span></div>
+<p class="muet" style="margin:10px 0 8px">Le cours reçoit sa propre copie, écrans compris : la bibliothèque n’est pas touchée.</p>
+<span class="lien">◀ Autre activité</span>
+</div>
+                </div>
+                <div class="gtoast glisse-bas" data-at="6"><b><span class="ic ic-ok" aria-hidden="true"></span></b>Correction liée au cours.<span class="x">×</span></div>
               </div>
             </div>
           </div>
@@ -2194,21 +2428,23 @@ COMPÉTENCES TRAVAILLÉES
     <section class="fiche fiche--large" id="tableau-cours">
       <div class="fiche__texte">
         <h2>Le tableau du cours</h2>
-        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › Tableau du cours</span></p>
-        <p class="fiche__but">Ouvrir le document préparé pour ce cours, l'essayer comme en classe, le copier pour les autres classes du niveau ou le supprimer.</p>
+        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="chemin">Fiche d'un cours › ligne Tableau</span></p>
+        <p class="fiche__but">Ouvrir le document préparé pour ce cours, l'essayer comme en classe, le copier pour les autres classes du niveau ou le retirer.</p>
         <ol class="etapes">
-          <li data-cursor="#tc-v2" data-action="click">Un cours marqué <b>▤</b> a son tableau : la carte donne son titre et sa date de modification.</li>
+          <li data-cursor="#tc-v2" data-action="click">Un cours marqué <b>▤</b> a son tableau : la ligne « Tableau » donne son nom.</li>
+          <li data-cursor="#tc-r-tab" data-action="click" data-duration="3400">Déplier la ligne : le nom passe dans une carte, avec le genre (cours rédigé ou tableau blanc) et la date de modification.</li>
           <li data-cursor="#tc-carte" data-duration="3400">Cliquer la carte ouvre le document par-dessus l'accueil : l'éditeur de cours pour un cours rédigé, le tableau blanc sinon.</li>
           <li data-cursor="#tc-ess" data-duration="3800"><span class="btn-nom">▶ Essayer</span> (cours rédigé) le montre comme en classe, sans séance : ni télécommande du téléphone, ni plan de classe, et rien n'est gardé.</li>
-          <li data-cursor="#tc-cop" data-action="click" data-duration="3600"><span class="btn-nom">Copier pour les autres 3e…</span> liste les prochains cours du niveau dans la semaine : « Même base pour ces cours ; chaque copie se modifie ensuite à part. »</li>
-          <li data-cursor="#tc-copgo" data-action="click" data-duration="3200">Cliquer <span class="btn-nom">Copier</span> : « Tableau copié pour 1 cours. » La case de l'autre classe porte <b>▤</b>.</li>
-          <li data-cursor="#tc-supok" data-duration="3600"><span class="btn-nom">Supprimer</span> demande confirmation. Les copies faites pour les autres classes ne sont pas touchées.</li>
+          <li data-cursor="#tc-cop" data-action="click" data-duration="3600"><span class="btn-nom">Copier pour les autres 3e…</span> ouvre une fenêtre au centre : les prochains cours du niveau dans la semaine affichée.</li>
+          <li data-cursor="#tc-copgo" data-action="click" data-duration="3200">Cocher les cours voulus, puis <span class="btn-nom">Copier pour 1 cours</span>.</li>
+          <li data-cursor="#tc-v1" data-duration="3400">« Tableau copié pour 1 cours. » La case de l'autre classe porte <b>▤</b>.</li>
+          <li data-cursor="#tc-supok" data-duration="3800"><span class="btn-nom">Retirer du cours</span> demande confirmation, puis supprime le tableau de ce cours. Les copies faites pour les autres classes ne sont pas touchées.</li>
         </ol>
         <aside class="regles">
           <h3>À savoir</h3>
           <ul>
-            <li>Pour un cours passé, la carte sert à consulter le tableau ; copier et supprimer ne sont proposés que pour un cours à venir.</li>
-            <li>Dans la liste de copie, le premier cours à venir de chaque classe sans tableau est coché d'office ; un cours qui a déjà un tableau est grisé (« a déjà un tableau »).</li>
+            <li>Pour un cours passé, la carte sert à consulter le tableau ; copier et retirer ne sont proposés que pour un cours à venir.</li>
+            <li>Dans la fenêtre de copie, le premier cours à venir de chaque classe (ou demi-groupe) sans tableau est coché d'office ; un cours qui a déjà un tableau est grisé (« a déjà un tableau »).</li>
             <li>Chaque copie est un document à part : chaque classe garde ensuite sa version. L'original de la bibliothèque est noté.</li>
             <li>Pour faire cours, utiliser <b>Lancer la séance</b> (fiche suivante), pas <b>▶ Essayer</b>.</li>
           </ul>
@@ -2220,7 +2456,7 @@ COMPÉTENCES TRAVAILLÉES
           <div class="ecran" data-w="1000" data-h="620">
             <div class="fenetre">
               <div class="fenetre__barre"><i></i><i></i><i></i><div class="fenetre__url">qwetsh.github.io/gestion-classe/</div></div>
-              <div class="app" style="position:relative">
+              <div class="app">
                 <aside class="gcs">
 <div class="gcs__marque" id="tc-marque"><b>GC</b><span>Gestion Classe</span></div>
 <div class="gcs__cherche" id="tc-search"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Rechercher</span><kbd>Ctrl K</kbd></div>
@@ -2325,10 +2561,10 @@ COMPÉTENCES TRAVAILLÉES
 <div class="wtt__now" id="tc-now" style="top:381px"></div>
 </div>
 <div class="wtt__j">
-<div class="wc" id="tc-v1" style="top:0.0px;height:38.3px">
-<div class="wc__l"><span class="wc__p puce--3">3A</span><span class="wc__b" data-from="5">▤</span></div>
+<div class="wc" id="tc-v1" data-on="7" style="top:0.0px;height:38.3px">
+<div class="wc__l"><span class="wc__p puce--3">3A</span><span class="wc__b" data-from="7">▤</span></div>
 </div>
-<div class="wc wc--note" id="tc-v2" data-on="1-6" style="top:44.0px;height:38.3px">
+<div class="wc wc--note" id="tc-v2" data-on="1" style="top:44.0px;height:38.3px">
 <div class="wc__l"><span class="wc__p puce--3">3B</span><span class="wc__b">▤</span></div>
 <div class="wc__s wc__nt">Rendre les copies</div>
 </div>
@@ -2343,26 +2579,32 @@ COMPÉTENCES TRAVAILLÉES
 </div>
 </div>
 </div>
-                  <div class="pop glisse-droite" data-from="1" style="left:337px;top:100px">
-                    <div class="pop__tete"><span class="pop__t">3B</span><span class="pop__x">×</span></div>
-                    <div class="pop__s">Vendredi 27 novembre · 09:00 – 09:55 · B12</div>
-                    <div class="pop__sec"><div class="pop__lab">Tableau du cours</div>
-                      <div class="carte-tb" id="tc-carte" data-on="2"><b>Activité 4 — La vaccination</b><span>modifié le 25 nov.</span></div>
-                      <div class="liens-l"><span class="lien" id="tc-ess" data-on="3">▶ Essayer</span><span class="lien" id="tc-cop">Copier pour les autres 3e…</span><span class="lien" style="color:var(--text-muted)" id="tc-sup">Supprimer</span></div>
-                      <div data-at="4-5" class="repli" style="margin-top:8px;border:1px solid var(--border);border-radius:6px;padding:7px 9px">
-                        <p class="muet" style="margin:0 0 4px">Même base pour ces cours ; chaque copie se modifie ensuite à part.</p>
-                        <div class="coche"><span class="case case--on"></span>3A <span class="muet">ven. 27 · 08:00</span></div>
-                        <div class="ligne" style="justify-content:flex-end"><span class="pb">Annuler</span><span class="pb pb--p" id="tc-copgo" data-on="5">Copier</span></div>
-                      </div>
-                    </div>
-                    <div class="pop__btns"><span class="pb">Plan de classe</span><span class="pb">Élèves</span></div>
+                  <div class="lp lp--3 glisse-droite" data-from="1" style="left:312px;top:56px">
+<div class="lp-head"><div class="lp-head__class">3B</div><div class="lp-head__when">Vendredi 27 novembre · 09:00 – 09:55 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="lp-title__in">Activité 4 — La vaccination</span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · jeu. 26 nov.</span><span class="lp-prev__t">Activité 3 — Les anticorps</span></div></div>
+<div class="lp-rows">
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Note</span><span class="lp-row__sum">Rendre les copies</span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row" data-on="2-8"><div class="lp-row__btn" id="tc-r-tab"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum"><span data-at="1">Activité 4 — La vaccination</span></span><span class="lp-row__chev">›</span></div><div class="lp-row__body repli" data-at="2-8"><div class="carte-tb" id="tc-carte" data-on="3"><b>Activité 4 — La vaccination</b><span>Cours rédigé · modifié le 25 nov.</span></div><div class="lp-acts"><span class="pb" id="tc-ess" data-on="4">▶ Essayer</span><span class="lien" id="tc-cop" data-on="5">Copier pour les autres 3e…</span><span class="lien lien--muet" id="tc-sup" data-on="8">Retirer du cours</span></div></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-todo">À recopier dans Pronote</span></span><span class="lp-row__chev">›</span></div></div>
+</div>
+<div class="lp-foot"><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
                   </div>
                 </div></div>
-                <div class="gtoast glisse-bas" data-at="5"><b><span class="ic ic-ok" aria-hidden="true"></span></b>Tableau copié pour 1 cours.<span class="x">×</span></div>
-                <div class="gc-voile" data-at="6" style="background:rgba(0,0,0,.5)"></div>
-                <div class="gc-modale zoom" data-at="6" style="left:290px;top:150px;width:420px;padding:20px;align-items:center;text-align:center;gap:6px">
+                <div class="gc-voile" data-at="5-6"></div>
+                <div class="gc-modale zoom" data-at="5-6" style="left:270px;top:150px;width:460px">
+                  <div class="gc-modale__tete">Copier pour les autres 3e<span class="x">×</span></div>
+                  <div class="gc-modale__corps">
+                    <p class="muet" style="margin:0 0 8px">« Activité 4 — La vaccination » : même base pour ces cours ; chaque copie se modifie ensuite à part.</p>
+                    <div class="ligne" style="padding:4px 0;font-size:12.5px"><span class="case case--on"></span><b>3A</b><span class="muet">vendredi 27 · 08:00</span></div>
+                  </div>
+                  <div class="gc-modale__pied"><span class="b b--fantome b--petit">Annuler</span><span class="b b--petit" id="tc-copgo" data-on="6">Copier pour 1 cours</span></div>
+                </div>
+                <div class="gtoast glisse-bas" data-at="7"><b><span class="ic ic-ok" aria-hidden="true"></span></b>Tableau copié pour 1 cours.<span class="x">×</span></div>
+                <div class="gc-voile" data-at="8" style="background:rgba(0,0,0,.5)"></div>
+                <div class="gc-modale zoom" data-at="8" style="left:290px;top:150px;width:420px;padding:20px;align-items:center;text-align:center;gap:6px">
                   <span style="width:52px;height:52px;border-radius:50%;background:var(--neg-soft);color:var(--neg);display:grid;place-items:center"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span>
-                  <b style="font-size:16px">Supprimer le tableau de ce cours ?</b>
+                  <b style="font-size:16px">Retirer le tableau de ce cours ?</b>
                   <span class="muet" style="font-size:12.5px">« Activité 4 — La vaccination » sera supprimé. Les copies faites pour les autres classes ne sont pas touchées.</span>
                   <div class="ligne" style="width:100%;margin-top:8px"><span class="b b--fantome" style="flex:1;justify-content:center">Annuler</span><span class="b" id="tc-supok" style="flex:1;justify-content:center;background:linear-gradient(135deg,#DC2626,#B91C1C);border-color:#B91C1C">Supprimer</span></div>
                 </div>
@@ -2377,19 +2619,19 @@ COMPÉTENCES TRAVAILLÉES
     <section class="fiche fiche--large" id="faire-cours">
       <div class="fiche__texte">
         <h2>Lancer la séance</h2>
-        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="qui qui--classe">Écran de classe</span><span class="chemin">Fiche d'un cours › boutons du bas</span></p>
+        <p class="fiche__ou"><span class="qui qui--ordi">Ordinateur</span><span class="qui qui--classe">Écran de classe</span><span class="chemin">Fiche d'un cours › pied de la fiche</span></p>
         <p class="fiche__but">Passer à l'action pour le cours du jour : ouvrir l'écran projeté, le plan de classe ou la liste des élèves de la classe.</p>
         <ol class="etapes">
           <li data-cursor="#fa-j5" data-action="click">Ouvrir le cours du jour : la pastille « En cours » dit qu'il a commencé.</li>
           <li data-cursor="#fa-lancer" data-duration="4000">Avec un tableau préparé : <span class="btn-nom">Lancer la séance</span> ouvre l'écran de classe avec ce tableau. Il s'affiche quand la séance démarre sur le téléphone, qui le fait avancer.</li>
           <li data-cursor="#fa-lancer" data-duration="3200">Sans tableau préparé, le même bouton s'appelle <span class="btn-nom">Mode classe</span> et ouvre l'écran de classe seul.</li>
-          <li data-cursor="#fa-plan" data-action="click"><span class="btn-nom">Plan de classe</span> ouvre Classes et plans sur cette classe.</li>
+          <li data-cursor="#fa-plan" data-action="click"><span class="btn-nom">Plan de classe</span>, à côté, ouvre Classes et plans sur cette classe.</li>
           <li data-cursor="#fa-eleves" data-action="click"><span class="btn-nom">Élèves</span> ouvre Suivi élèves sur cette classe.</li>
         </ol>
         <aside class="regles">
           <h3>À savoir</h3>
           <ul>
-            <li><b>Lancer la séance</b> et <b>Mode classe</b> n'apparaissent que le jour du cours, pour un cours en cours ou encore à venir, non annulé.</li>
+            <li><b>Lancer la séance</b> et <b>Mode classe</b> n'apparaissent que le jour du cours, pour un cours en cours ou encore à venir, non annulé. Les autres jours, le pied de la fiche ne garde que Plan de classe et Élèves.</li>
             <li>L'écran de classe suit la séance menée sur le téléphone ; <b>▶ Essayer</b> reste un essai, sans séance.</li>
             <li>La séance se mène sur le téléphone : une action élève en moins de 2 secondes, confirmée par une vibration, même sans réseau (synchronisation ensuite).</li>
             <li class="important">Les aménagements (PAP, PPRE, PAI) ne s'affichent jamais sur l'écran projeté.</li>
@@ -2525,14 +2767,19 @@ COMPÉTENCES TRAVAILLÉES
 </div>
 </div>
 </div>
-                  <div class="pop pop--4 glisse-gauche" data-from="1" style="left:191px;top:290px">
-                    <div class="pop__tete"><span class="pop__t">4B</span><span class="pill pill--ind">En cours</span><span class="pop__x">×</span></div>
-                    <div class="pop__s">Aujourd'hui · 15:50 – 16:45 · B12</div>
-                    <div class="pop__sec"><div class="pop__lab">Tableau du cours</div><div class="carte-tb"><b>Activité 2 — Volcans et séismes</b><span>modifié le 24 nov.</span></div><div class="liens-l"><span class="lien">▶ Essayer</span></div></div>
-                    <div class="pop__btns"><span class="pb pb--p" id="fa-lancer" data-on="2-3"><span class="pile"><span data-at="1-2,4-5">Lancer la séance</span><span data-at="3">Mode classe</span></span></span><span class="pb" id="fa-plan" data-on="4">Plan de classe</span><span class="pb" id="fa-eleves" data-on="5">Élèves</span></div>
+                  <div class="lp lp--4 glisse-gauche" data-from="1" style="left:168px;top:214px">
+<div class="lp-head"><div class="lp-head__class">4B<span class="pill pill--ind">En cours</span></div><div class="lp-head__when">Aujourd'hui · 15:50 – 16:45 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="lp-title__in">Activité 2 — Volcans et séismes</span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · mer. 25 nov.</span><span class="lp-prev__t">Activité 1 — Les volcans</span></div></div>
+<div class="lp-rows">
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Note</span><span class="lp-row__sum"><span class="lp-muted">Ajouter une note</span></span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum"><span class="pile"><span data-at="1-2,4-5">Activité 2 — Volcans et séismes</span><span class="lp-todo" data-at="3">À préparer</span></span></span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-muted">À écrire</span></span><span class="lp-row__chev">›</span></div></div>
+</div>
+<div class="lp-foot"><span class="pb pb--p" id="fa-lancer" data-on="2-3"><span class="pile"><span data-at="1-2,4-5">Lancer la séance</span><span data-at="3">Mode classe</span></span></span><span class="lien lien--muet" id="fa-plan" data-on="4">Plan de classe</span><span class="lien lien--muet" id="fa-eleves" data-on="5">Élèves</span></div>
                   </div>
-                  <div class="infob" data-at="2" style="left:20px;top:248px;white-space:normal;width:330px">Ouvre l'écran de classe ; le tableau s'affiche quand la séance démarre sur le téléphone</div>
-                  <div class="bulle bulle--bas" data-at="3" style="left:160px;top:232px">Cours sans tableau préparé : le bouton devient « Mode classe »</div>
+                  <div class="infob" data-at="2" style="left:168px;top:494px;white-space:normal;width:320px">Ouvre l'écran de classe ; le tableau s'affiche quand la séance démarre sur le téléphone</div>
+                  <div class="bulle bulle--haut" data-at="3" style="left:168px;top:498px">Cours sans tableau préparé : le bouton devient « Mode classe »</div>
                 </div></div>
               </div>
             </div>
@@ -2551,8 +2798,8 @@ COMPÉTENCES TRAVAILLÉES
           <li data-cursor="#ps-reglages" data-action="click" data-duration="3400">Une fois pour toutes : créer un jeton dans Réglages › <span class="btn-nom">Jeton d'import</span> et le ranger sur l'ordinateur.</li>
           <li data-cursor="#ps-req" data-duration="3800">Demander la préparation à Claude. Il lit les prochains cours et la bibliothèque, propose d'abord, puis pose une copie sur chaque cours.</li>
           <li data-cursor="#ps-v1" data-duration="3400">Les cours préparés portent <b>▤</b> : l'activité sur le premier cours libre, la correction sur le suivant.</li>
-          <li data-cursor="#ps-v1" data-action="click" data-duration="3400">La fiche du cours montre le document posé, et souvent l'entrée de cahier de texte « préparée par Claude », à recopier.</li>
-          <li data-cursor="#ps-ess" data-duration="3200">Vérifier avec <span class="btn-nom">▶ Essayer</span>, retoucher si besoin : chaque cours a sa propre copie.</li>
+          <li data-cursor="#ps-v1" data-action="click" data-duration="3800">La fiche du cours montre le document posé (ligne « Tableau »), et souvent l'entrée de cahier de texte « préparée par Claude », à recopier. <span class="btn-nom">Reprendre « … »</span> donne au cours le nom du document.</li>
+          <li data-cursor="#ps-ess" data-duration="3200">Vérifier avec <span class="btn-nom">▶ Essayer</span>, dans la ligne « Tableau » dépliée, et retoucher si besoin : chaque cours a sa propre copie.</li>
         </ol>
         <aside class="regles">
           <h3>À savoir</h3>
@@ -2695,13 +2942,16 @@ COMPÉTENCES TRAVAILLÉES
 </div>
 </div>
                   <div class="req glisse-haut" id="ps-req" data-at="2" style="left:300px;top:150px"><i>Demande faite à Claude, sur l'ordinateur</i>« Prépare ma semaine : 3e → S2 A4, 4e → S2 A3. »<div class="muet" style="margin-top:6px">Claude propose d'abord, puis pose les documents après accord.</div></div>
-                  <div class="pop glisse-droite" data-from="4" style="left:337px;top:60px">
-                    <div class="pop__tete"><span class="pop__t">3A</span><span class="pop__x">×</span></div>
-                    <div class="pop__s">Vendredi 27 novembre · 08:00 – 08:55 · B12</div>
-                    <div class="pop__sec"><div class="pop__lab">Cahier de texte<span class="pill pill--amb">À recopier</span></div><span style="color:var(--text-muted)">Le corps se défend — séquence 2, séance 4 : la vaccination…</span></div>
-                    <div class="pop__sec"><div class="pop__lab">Tableau du cours</div><div class="carte-tb"><b>Activité 4 — La vaccination</b><span>modifié le 26 nov.</span></div>
-                      <div class="liens-l"><span class="lien" id="ps-ess" data-on="5">▶ Essayer</span><span class="lien">Copier pour les autres 3e…</span><span class="lien" style="color:var(--text-muted)">Supprimer</span></div></div>
-                    <div class="pop__btns"><span class="pb">Plan de classe</span><span class="pb">Élèves</span></div>
+                  <div class="lp lp--3 glisse-droite" data-from="4" style="left:312px;top:40px">
+<div class="lp-head"><div class="lp-head__class">3A</div><div class="lp-head__when">Vendredi 27 novembre · 08:00 – 08:55 · B12</div><span class="lp-head__x">×</span>
+<div class="lp-title"><span class="lp-title__in lp-title__in--vide">Titre du cours</span><span class="lien">Reprendre « Activité 4 — La vaccination »</span></div>
+<div class="lp-prev"><span class="lp-prev__l">Cours précédent · jeu. 26 nov.</span><span class="lp-prev__t">Activité 3 — Les anticorps</span></div></div>
+<div class="lp-rows">
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Note</span><span class="lp-row__sum"><span class="lp-muted">Ajouter une note</span></span><span class="lp-row__chev">›</span></div></div>
+<div class="lp-row lp-row--open"><div class="lp-row__btn"><span class="lp-row__lab">Tableau</span><span class="lp-row__sum"></span><span class="lp-row__chev">›</span></div><div class="lp-row__body"><div class="carte-tb"><b>Activité 4 — La vaccination</b><span>Cours rédigé · modifié le 26 nov.</span></div><div class="lp-acts"><span class="pb" id="ps-ess" data-on="5">▶ Essayer</span><span class="lien">Copier pour les autres 3e…</span><span class="lien lien--muet">Retirer du cours</span></div></div></div>
+<div class="lp-row"><div class="lp-row__btn"><span class="lp-row__lab">Cahier</span><span class="lp-row__sum"><span class="lp-todo">À recopier dans Pronote</span></span><span class="lp-row__chev">›</span></div></div>
+</div>
+<div class="lp-foot"><span class="lien lien--muet">Plan de classe</span><span class="lien lien--muet">Élèves</span></div>
                   </div>
                 </div></div>
               </div>
