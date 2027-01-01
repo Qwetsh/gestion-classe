@@ -27,7 +27,8 @@ import shutil
 import subprocess
 import sys
 
-SKILLS = ('cours-gestion-classe', 'prepare-semaine', 'tableau-seance', 'version-mobile')
+SKILLS = ('cours-gestion-classe', 'prepare-semaine', 'tableau-seance', 'version-mobile',
+          'cahier-de-texte')
 IGNORES = ('__pycache__', '.installe-depuis')
 
 HOME = os.path.expanduser('~')
