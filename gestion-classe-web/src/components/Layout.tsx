@@ -37,6 +37,7 @@ function NavIcon({ name, size = 15 }: { name: string; size?: number }) {
     case 'students': return <svg {...common}><circle cx="9" cy="8" r="3.5"/><path d="M2 21c.5-3.5 3.5-6 7-6s6.5 2.5 7 6"/><circle cx="17" cy="7" r="2.5"/><path d="M15 15c3-.5 6 1.5 7 5"/></svg>;
     case 'sessions': return <svg {...common}><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>;
     case 'journal': return <svg {...common}><path d="M6 3h12a1 1 0 011 1v16a1 1 0 01-1 1H6a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M8 3v18M11 8h5M11 12h5"/></svg>;
+    case 'game': return <svg {...common}><path d="M7.5 7h9a5 5 0 015 5.2l-.3 3.1a2.6 2.6 0 01-4.7 1.3L15 14.5H9l-1.5 2.1a2.6 2.6 0 01-4.7-1.3l-.3-3.1A5 5 0 017.5 7z"/><path d="M8 9.5v3M6.5 11h3M15.5 11h.01M17.5 12.5h.01"/></svg>;
     case 'direct': return <svg {...common}><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.6 5.6a9 9 0 000 12.8M18.4 5.6a9 9 0 010 12.8"/></svg>;
     case 'analytics': return <svg {...common}><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg>;
     case 'star': return <svg {...common}><path d="M12 3.5l2.6 5.3 5.9.85-4.25 4.15 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.65l5.9-.85L12 3.5z"/></svg>;

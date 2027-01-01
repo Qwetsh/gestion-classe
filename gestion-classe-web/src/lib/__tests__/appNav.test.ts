@@ -6,8 +6,8 @@ const all = () => true;
 const hiding = (...keys: string[]) => (key: string) => !keys.includes(key);
 
 describe('définition du menu', () => {
-  it('compte cinq entrées et ne cite chaque adresse qu’une fois', () => {
-    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['Accueil', 'Mes cours', 'Classes', 'Évaluations', 'Plus']);
+  it('compte six entrées et ne cite chaque adresse qu’une fois', () => {
+    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['Accueil', 'Mes cours', 'Classes', 'Évaluations', 'Mini-jeux', 'Plus']);
     const paths = NAV_GROUPS.flatMap((g) => g.pages.map((p) => p.path));
     expect(new Set(paths).size).toBe(paths.length);
   });
@@ -32,7 +32,8 @@ describe('visibleGroups', () => {
 
   it('retire une entrée dont toutes les pages sont masquées', () => {
     const groups = visibleGroups(hiding('rewards', 'academy', 'tools', 'pronote'), false);
-    expect(groups.map((g) => g.id)).toEqual(['home', 'courses', 'classes', 'evaluations']);
+    expect(groups.map((g) => g.id)).toEqual(['home', 'courses', 'classes', 'evaluations', 'mini-games']);
+    expect(visibleGroups(hiding('mini-jeux'), false).map((g) => g.id)).not.toContain('mini-games');
   });
 
   it('ne modifie pas la définition', () => {
@@ -50,6 +51,7 @@ describe('page et entrée actives', () => {
     expect(group('/sessions/42')).toBe('classes');
     expect(group('/evaluations/abc')).toBe('evaluations');
     expect(group('/tools/qr')).toBe('more');
+    expect(group('/mini-jeux/quatre-fragments')).toBe('mini-games');
   });
 
   it('ne confond pas l’accueil avec les autres pages', () => {

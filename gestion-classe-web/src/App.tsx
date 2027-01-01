@@ -38,6 +38,8 @@ import {
   AssessmentSheet,
   Productions,
   LiveActivity,
+  MiniGames,
+  MiniGameFollowUp,
   CopyDepot,
   EvalStudent,
 } from './lazyPages';
@@ -177,6 +179,23 @@ function App() {
           element={
             <ProtectedRoute>
               <Clouds />
+            </ProtectedRoute>
+          }
+        />
+        {/* Mini-jeux ouverts avec le code élève : liste, puis suivi d'un jeu (?classe=&vue=) */}
+        <Route
+          path="/mini-jeux"
+          element={
+            <ProtectedRoute>
+              <MiniGames />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/mini-jeux/:gameId"
+          element={
+            <ProtectedRoute>
+              <MiniGameFollowUp />
             </ProtectedRoute>
           }
         />

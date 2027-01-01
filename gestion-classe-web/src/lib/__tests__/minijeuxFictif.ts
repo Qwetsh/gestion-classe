@@ -56,6 +56,7 @@ export class Base {
       create trigger trg_purge_orphan_student_identity after delete on students for each row execute function purge_orphan_student_identity();
     `);
     await b.db.exec(migration('117_minijeux.sql'));
+    await b.db.exec(migration('118_minijeux_suivi_onglet.sql'));
     return b;
   }
 

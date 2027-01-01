@@ -4304,6 +4304,15 @@ export type Database = {
           teachers: string[]
         }[]
       }
+      minijeu_ouvrir: {
+        Args: { p_class_id: string; p_jeu: string; p_ouvert: boolean }
+        Returns: undefined
+      }
+      minijeu_suivi_classe: {
+        Args: { p_class_id: string; p_depuis?: string; p_jeu: string }
+        Returns: Json
+      }
+      minijeux_mes_jeux: { Args: never; Returns: Json }
       remove_school_member: {
         Args: { p_force?: boolean; p_user_id?: string }
         Returns: Json
