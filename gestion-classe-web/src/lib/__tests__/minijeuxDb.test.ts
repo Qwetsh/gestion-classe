@@ -303,15 +303,37 @@ describe('le suivi partagé', () => {
     const p = (await poste('Lina')).nouvelle();
     await p.sauve({}, { Lina: { succes: ['briefing'], reponses: [p.rep('bring', false, { donne: 'bringed', mode: 'tape' }), p.rep('bring', false, { donne: 'Bringed', mode: 'tape' }), p.rep('go', true)] } });
     const svt = await classe(PROF_SVT, f.classeSvt); const ang = await classe(PROF_ANGLAIS, f.classeAnglais);
-    const sansId = (x: Json) => ({ ...x, eleves: x.eleves.map((e: Json) => ({ ...e, student_id: null })) });
+    const anonyme = (l: Json[]) => l.map((e) => ({ ...e, student_id: null })); // chacun a sa propre fiche de l’élève
+    const sansId = (x: Json) => ({ ...x, eleves: anonyme(x.eleves), erreurs: anonyme(x.erreurs) });
     expect(sansId(svt)).toEqual(sansId(ang));
     expect(svt.eleves.find((e: Json) => e.pseudo === 'Lina')).toMatchObject({ reponses: 3, rates: 2, a_revoir: 1, reconnu: 1, succes: 1, seances: 1, seances_equipe: 0 });
     expect(svt.eleves.find((e: Json) => e.pseudo === 'Inès')).toMatchObject({ reponses: 0, enregistre: null });
-    expect(svt.formes).toEqual([{ question: 'bring', forme: 'preterit', essais: 2, rates: 2, eleves: 1, erreurs: [{ donne: 'bringed', n: 2 }] }]);
+    expect(svt.formes).toEqual([{ question: 'bring', forme: 'preterit', essais: 2, rates: 2, eleves: 1, interroges: 1, erreurs: [{ donne: 'bringed', n: 2 }] }]);
     expect(await eleve(PROF_SVT, f.svt.Lina)).toEqual(await eleve(PROF_ANGLAIS, f.anglais.Lina));
     await expect(classe(PROF_AILLEURS, f.classeSvt)).rejects.toThrow('forbidden');
     await expect(eleve(PROF_AILLEURS, f.svt.Lina)).rejects.toThrow('forbidden');
     await expect(eleve(PROF_ANGLAIS, f.svt.Lina)).rejects.toThrow('forbidden');
+  });
+  it('dit combien ont été interrogés, ce que chacun écrit, et les erreurs de chacun (118)', async () => {
+    const duo = (await poste('Lina', 'Noé')).nouvelle();
+    await duo.sauve({}, {
+      Lina: { reponses: [duo.rep('go', false, { forme: 'participle', donne: 'went', mode: 'tape' }), duo.rep('cut', true, { mode: 'tape' })] },
+      Noé: { reponses: [duo.rep('go', true, { forme: 'participle' }), duo.rep('cut', true), duo.rep('buy', true, { mode: 'tape', aide: true })] },
+    });
+    const r = await classe(PROF_SVT, f.classeSvt);
+    const de = (nom: string) => r.eleves.find((e: Json) => e.pseudo === nom);
+    expect(r.formes).toEqual([{ question: 'go', forme: 'participle', essais: 2, rates: 1, eleves: 1, interroges: 2, erreurs: [{ donne: 'went', n: 1 }] }]);
+    expect(r.erreurs).toEqual([{ student_id: f.svt.Lina, question: 'go', forme: 'participle', donne: 'went', n: 1 }]);
+    // écrire compte, choisir ou écrire avec une aide non
+    expect([de('Lina').ecrites, de('Noé').ecrites, de('Inès').ecrites]).toEqual([1, 0, 0]);
+    expect(de('Lina').etats.a_revoir).toEqual(['go:participle']);
+    expect(de('Lina')).toMatchObject({ seances_periode: 1, equipe_periode: 1, seance: duo.seance });
+    expect(de('Noé').seance).toBe(duo.seance);
+    expect(de('Inès')).toMatchObject({ etats: {}, seance: null, seances_periode: 0 });
+    // la période borne les réponses et les séances, pas l'état des connaissances
+    const demain = await b.prof(PROF_SVT, () => b.rpc('minijeu_suivi_classe', { p_jeu: JEU, p_class_id: f.classeSvt, p_depuis: new Date(Date.now() + 86_400_000).toISOString() }));
+    expect(demain.formes).toEqual([]); expect(demain.erreurs).toEqual([]);
+    expect(demain.eleves.find((e: Json) => e.pseudo === 'Lina')).toMatchObject({ reponses: 0, seances_periode: 0, seances: 1, a_revoir: 1, ecrites: 1 });
   });
   it('un professeur qui n’a jamais ouvert le jeu ne voit rien ; refermé, le suivi reste lisible', async () => {
     await b.db.query(`delete from minijeux_classes where class_id = $1`, [f.classeSvt]);
@@ -403,7 +425,7 @@ describe('portes fermées', () => {
   it('la migration se rejoue sans rien perdre', async () => {
     await (await poste('Lina')).nouvelle().sauve({ lieu: 'hoth' });
     const { readFileSync } = await import('node:fs');
-    await b.db.exec(readFileSync(new URL('../../../../supabase-migrations/117_minijeux.sql', import.meta.url), 'utf8'));
+    for (const m of ['117_minijeux.sql', '118_minijeux_suivi_onglet.sql']) await b.db.exec(readFileSync(new URL(`../../../../supabase-migrations/${m}`, import.meta.url), 'utf8'));
     expect(await parties(b, f, 'Lina')).toEqual({ 1: 'hoth' });
     expect(await ouvertes('anon')).toEqual(ELEVE);
   });

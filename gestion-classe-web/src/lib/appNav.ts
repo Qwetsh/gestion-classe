@@ -1,7 +1,7 @@
 /**
  * Menu regroupé (lot N3 de PLAN_mes_cours.md, variante A de la maquette `_maquettes/menu-regroupe.html`).
  *
- * Cinq entrées. Celle où l'on se trouve se déplie et montre ses pages ; les autres restent fermées.
+ * Six entrées. Celle où l'on se trouve se déplie et montre ses pages ; les autres restent fermées.
  * Les adresses des pages ne changent pas. Une page masquée dans Réglages › Onglets visibles quitte
  * son entrée ; une entrée dont toutes les pages sont masquées disparaît.
  *
@@ -51,6 +51,9 @@ export const NAV_GROUPS: NavGroup[] = [
     // TP de groupe et productions n'ont plus d'entrée : ils vivent dans le carnet et les fiches
     { path: '/evaluations', label: 'Carnet et fiches', icon: 'evaluations', also: ['/productions', '/group-sessions'] },
     { path: '/direct', label: 'Activité en direct', icon: 'direct' },
+  ] },
+  { id: 'mini-games', label: 'Mini-jeux', short: 'Jeux', icon: 'game', pages: [
+    { path: '/mini-jeux', label: 'Mini-jeux', icon: 'game' },
   ] },
   { id: 'more', label: 'Plus', short: 'Plus', icon: 'more', pages: [
     { path: '/rewards', label: 'Récompenses', icon: 'star' },

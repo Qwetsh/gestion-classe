@@ -35,7 +35,8 @@ interface ConfirmOptions {
   details?: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  variant?: 'danger' | 'warning';
+  /** `neutral` : rien à perdre (ouvrir, activer) ; ni corbeille ni rouge. */
+  variant?: 'danger' | 'warning' | 'neutral';
 }
 
 interface ConfirmState extends ConfirmOptions {
@@ -152,7 +153,7 @@ export function UIFeedbackProvider({ children }: { children: ReactNode }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-6 text-center">
-              <div
+              {confirmState.variant !== 'neutral' && <div
                 className="w-14 h-14 mx-auto mb-4 flex items-center justify-center"
                 style={{
                   background: confirmState.variant === 'warning'
@@ -164,7 +165,7 @@ export function UIFeedbackProvider({ children }: { children: ReactNode }) {
                 <span className="text-2xl">
                   {confirmState.variant === 'warning' ? '\u26A0\uFE0F' : '\uD83D\uDDD1\uFE0F'}
                 </span>
-              </div>
+              </div>}
               <h3 className="text-lg font-semibold text-[var(--text)]">
                 {confirmState.title}
               </h3>
@@ -195,7 +196,7 @@ export function UIFeedbackProvider({ children }: { children: ReactNode }) {
                 style={{
                   background: confirmState.variant === 'warning'
                     ? 'linear-gradient(135deg, #FF9800 0%, #F57C00 100%)'
-                    : 'var(--gradient-error)',
+                    : confirmState.variant === 'neutral' ? 'var(--accent-strong)' : 'var(--gradient-error)',
                   borderRadius: 'var(--radius)',
                 }}
                 autoFocus

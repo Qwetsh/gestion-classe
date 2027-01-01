@@ -37,6 +37,8 @@ const load = {
   assessmentSheet: () => import('./pages/AssessmentSheet'),
   productions: () => import('./pages/Productions'),
   liveActivity: () => import('./pages/LiveActivity'),
+  miniGames: () => import('./pages/MiniGames'),
+  miniGameFollowUp: () => import('./pages/MiniGameFollowUp'),
   copyDepot: () => import('./pages/CopyDepot'),
   evalStudent: () => import('./pages/EvalStudent'),
 };
@@ -75,6 +77,8 @@ export const Evaluations = lazyPage(load.evaluations, 'Evaluations');
 export const AssessmentSheet = lazyPage(load.assessmentSheet, 'AssessmentSheet');
 export const Productions = lazyPage(load.productions, 'Productions');
 export const LiveActivity = lazyPage(load.liveActivity, 'LiveActivity');
+export const MiniGames = lazyPage(load.miniGames, 'MiniGames');
+export const MiniGameFollowUp = lazyPage(load.miniGameFollowUp, 'MiniGameFollowUp');
 
 let teacherPagesPreloaded = false;
 
@@ -108,5 +112,7 @@ export function preloadTeacherPages(): void {
     load.toolbox,
     load.clouds,
     load.pronote,
+    load.miniGames,
+    load.miniGameFollowUp,
   ]);
 }

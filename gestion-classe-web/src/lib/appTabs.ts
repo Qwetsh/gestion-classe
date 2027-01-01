@@ -6,13 +6,14 @@
  * La clé d'un onglet est son adresse sans la barre (« /rewards » → `rewards`).
  */
 
-/** Dans l'ordre du menu (lib/appNav.ts) : Mes cours, Évaluations, Plus. */
+/** Dans l'ordre du menu (lib/appNav.ts) : Mes cours, Évaluations, Mini-jeux, Plus. */
 export const MASKABLE_TABS = [
   { key: 'tp-templates', label: 'Mes TP' },
   { key: 'brevets', label: 'Annales' },
   { key: 'clouds', label: 'Mes clouds' },
   { key: 'evaluations', label: 'Évaluations' },
   { key: 'direct', label: 'Activité en direct' },
+  { key: 'mini-jeux', label: 'Mini-jeux' },
   { key: 'rewards', label: 'Récompenses' },
   { key: 'academy', label: 'Académie' },
   { key: 'tools', label: 'Outils' },
