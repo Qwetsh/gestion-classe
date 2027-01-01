@@ -5,11 +5,16 @@
  */
 import { useEffect, useState } from 'react';
 import { loadPrintOptions, savePrintOptions, type PrintColor, type PrintOptions, type PrintVersion } from './coursePrint';
+import { summarizeIssues, type AdaptedReport } from './courseAdaptedCheck';
 
 interface Props {
   /** Exporter en PDF : même fenêtre, avec le rappel « Enregistrer au format PDF ». */
   pdf?: boolean;
+  /** Pages importées en image dans le cours : la version adaptée ne peut pas les agrandir. */
+  pageImages?: number;
   onPrint: (options: PrintOptions) => void;
+  /** Aperçu de la version adaptée à l'écran, avant d'imprimer. */
+  onPreview?: (options: PrintOptions) => void;
   onClose: () => void;
 }
 
@@ -26,7 +31,7 @@ function Choice<T extends string>({ name, value, options, onChange }: { name: st
   );
 }
 
-export function CoursePrintDialog({ pdf, onPrint, onClose }: Props) {
+export function CoursePrintDialog({ pdf, pageImages = 0, onPrint, onPreview, onClose }: Props) {
   const [o, setO] = useState<PrintOptions>(loadPrintOptions);
 
   useEffect(() => {
@@ -50,9 +55,15 @@ export function CoursePrintDialog({ pdf, onPrint, onClose }: Props) {
             onChange={(version) => setO({ ...o, version })}
             options={[
               { id: 'normal', label: 'Normale', hint: 'Le cours tel qu’à l’écran' },
-              { id: 'adapted', label: 'Adaptée (dys)', hint: 'Texte plus grand, plus espacé, sans justification ni coupure' },
+              { id: 'adapted', label: 'Adaptée (dys)', hint: 'Texte et images plus grands, plus espacés, sans justification ni coupure' },
             ]}
           />
+          {o.version === 'adapted' && pageImages > 0 && (
+            <p className="ce-printd__warn">
+              {pageImages === 1 ? 'Ce cours contient une page importée en image (document Word ou PDF) : elle s’imprime telle quelle, sans adaptation.'
+                : `Ce cours contient ${pageImages} pages importées en image (documents Word ou PDF) : elles s’impriment telles quelles, sans adaptation.`}
+            </p>
+          )}
         </div>
 
         <div className="ce-printd__row">
@@ -83,16 +94,38 @@ export function CoursePrintDialog({ pdf, onPrint, onClose }: Props) {
         </div>
 
         <p className="ce-dialog__hint">
-          {o.version === 'adapted' && 'La version adaptée prend plus de pages : la mise en page est recalculée pour l’impression. '}
+          {o.version === 'adapted' && 'La version adaptée prend plus de pages : la mise en page est recalculée pour l’impression. « Aperçu » la montre avant d’imprimer. '}
           {pdf ? 'Dans la fenêtre qui s’ouvre, choisissez « Enregistrer au format PDF ».' : 'Ctrl+P imprime directement la version normale.'}
         </p>
 
         <div className="ce-dialog__foot">
           <span className="ce-spacer-flex" />
           <button type="button" className="ce-btn" onClick={onClose}>Annuler</button>
+          {onPreview && o.version === 'adapted' && (
+            <button type="button" className="ce-btn" onClick={() => { savePrintOptions(o); onPreview(o); }}>Aperçu</button>
+          )}
           <button type="button" className="ce-btn ce-btn--primary" onClick={go}>{pdf ? 'Exporter' : 'Imprimer'}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Bandeau de l'aperçu de la version adaptée (dys), au-dessus des feuilles de l'éditeur. */
+export function CoursePrintPreviewBar({ pages, pdf, report, onClose, onPrint }: {
+  pages: number; pdf: boolean; report: AdaptedReport | null; onClose: () => void; onPrint: () => void;
+}) {
+  return (
+    <div className="ce-printpreview" role="status">
+      <div>
+        <strong>Aperçu de la version adaptée (dys) : {pages} page{pages > 1 ? 's' : ''}.</strong>
+        {report === null && <span>Vérification de la mise en page…</span>}
+        {report && report.issues.length === 0 && <span>Aucun défaut repéré : pas de mot coupé, rien ne dépasse, chaque document reste avec son image.</span>}
+        {report && report.issues.length > 0 && <span>À regarder avant d’imprimer : {summarizeIssues(report.issues).join(' ; ')}.</span>}
+      </div>
+      <span className="ce-spacer-flex" />
+      <button type="button" className="ce-btn" onClick={onClose}>Fermer l’aperçu</button>
+      <button type="button" className="ce-btn ce-btn--primary" onClick={onPrint}>{pdf ? 'Exporter en PDF' : 'Imprimer'}</button>
     </div>
   );
 }

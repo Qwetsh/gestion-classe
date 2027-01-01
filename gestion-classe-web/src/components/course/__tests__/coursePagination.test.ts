@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Schema } from '@tiptap/pm/model';
 import { Transform } from '@tiptap/pm/transform';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { mapPaginationState, paginate, type PaginationState, type Unit } from '../coursePagination';
+import { mapPaginationState, markGlue, paginate, type Group, type PaginationState, type Unit } from '../coursePagination';
 import { CONTENT_H, MARGIN, PAGE_H, SHEET_GAP } from '../../../lib/course/coursePage';
 
 const STRIDE = PAGE_H + SHEET_GAP;
@@ -111,6 +111,71 @@ describe('répartition en pages', () => {
     const without = paginate(make({ cols: 3, headPos: null, headH: 0 }), SHEET_GAP);
     expect(withHead.spacers[0].pos).toBe(without.spacers[0].pos);
     expect(withHead.spacers[1].pos).toBe(without.spacers[1].pos - 20);
+  });
+});
+
+describe('version adaptée : ce qui se lit ensemble reste ensemble', () => {
+  /** Un document (encadré de trois paragraphes) puis son image, posés pour finir juste sous le bas de page. */
+  function documentThenImage(imageH: number) {
+    const before = stack(Math.floor((CONTENT_H - 300) / 30), 30, 0);
+    let top = before.length * 30;
+    const box = [0, 1, 2].map((k) => ({ pos: 1000 + k * 10, top: top + k * 60, h: 60, mt: 0, mb: 0, type: 'paragraph', inBox: true } as Unit));
+    top += 180;
+    const image: Unit = { pos: 2000, top, h: imageH, mt: 0, mb: 0, type: 'image' };
+    const credit: Unit = { pos: 2100, top: top + imageH, h: 20, mt: 0, mb: 0, type: 'paragraph' };
+    const units = [...before, ...box, image, credit];
+    const groups: Group[] = [
+      ...before.map((_, i) => ({ type: 'paragraph', start: i, end: i + 1 })),
+      { type: 'callout', start: before.length, end: before.length + 3 },
+      { type: 'image', start: before.length + 3, end: before.length + 4 },
+      { type: 'paragraph', start: before.length + 4, end: before.length + 5 },
+    ];
+    return { units, groups, box, image };
+  }
+
+  it('sans la règle, le document reste en bas de page et son image part seule', () => {
+    const { units, image } = documentThenImage(250);
+    const l = paginate(units, 0);
+    expect(l.spacers.map((s) => s.pos)).toEqual([image.pos]);
+  });
+
+  it('avec la règle, le document part avec son image (et sa source) en haut de la page suivante', () => {
+    const { units, groups, box } = documentThenImage(250);
+    markGlue(units, groups);
+    expect(units.filter((u) => u.glue)).toHaveLength(4);
+    const l = paginate(units, 0);
+    expect(l.spacers.map((s) => s.pos)).toEqual([box[0].pos]);
+  });
+
+  it('un ensemble plus haut qu’une page se coupe comme d’habitude', () => {
+    const { units, groups, image } = documentThenImage(CONTENT_H);
+    markGlue(units, groups);
+    const l = paginate(units, 0);
+    expect(l.spacers[0].pos).toBe(image.pos);
+  });
+
+  it('une consigne courte reste avec le tableau qui la suit', () => {
+    const before = stack(Math.floor((CONTENT_H - 60) / 30), 30, 0);
+    const top = before.length * 30;
+    const question: Unit = { pos: 1000, top, h: 50, mt: 0, mb: 0, type: 'paragraph' };
+    const table: Unit = { pos: 1100, top: top + 50, h: 80, mt: 0, mb: 0, type: 'tableRow' };
+    const units = [...before, question, table];
+    markGlue(units, [
+      ...before.map((_, i) => ({ type: 'paragraph', start: i, end: i + 1 })),
+      { type: 'paragraph', start: before.length, end: before.length + 1 },
+      { type: 'table', start: before.length + 1, end: before.length + 2 },
+    ]);
+    expect(paginate(units, 0).spacers.map((s) => s.pos)).toEqual([question.pos]);
+  });
+
+  it('une image page entière n’est jamais collée à ce qui l’entoure', () => {
+    const units = stack(3, 30, 0);
+    markGlue(units, [
+      { type: 'callout', start: 0, end: 1 },
+      { type: 'image', page: true, start: 1, end: 2 },
+      { type: 'paragraph', start: 2, end: 3 },
+    ]);
+    expect(units.some((u) => u.glue)).toBe(false);
   });
 });
 

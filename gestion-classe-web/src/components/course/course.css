@@ -581,6 +581,9 @@ body.ce-encart-editing .ce-root { visibility: hidden; }
 .ce-mstatus-pop__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 @media (max-width: 900px) { .ce-mstatus { display: none; } }
 .ce-dialog__hint { margin: 0; font-size: 12px; color: var(--ce-muted); }
+.ce-printpreview { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #EEF2FF; border-bottom: 1px solid #C7D2FE; color: #312E81; font-size: 13px; flex: none; flex-wrap: wrap; }
+.ce-printpreview > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 360px; }
+.ce-printd__warn { margin: 2px 0 0; padding: 6px 10px; border-radius: 6px; background: #FEF3C7; color: #92400E; font-size: 12px; }
 .ce-conflict { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #FFF7ED; border-bottom: 1px solid #FDBA74; color: #7C2D12; font-size: 13px; flex: none; flex-wrap: wrap; }
 .ce-conflict > div { display: flex; flex-direction: column; gap: 2px; }
 .ce-conflict .ce-btn { white-space: nowrap; }
@@ -710,10 +713,26 @@ body.ce-print-adapted .ce-doc p { margin-bottom: 12px; }
 body.ce-print-adapted .ce-doc h1 { font-size: 32px; }
 body.ce-print-adapted .ce-doc h2 { font-size: 24px; }
 body.ce-print-adapted .ce-doc h3 { font-size: 21px; }
-body.ce-print-adapted .ce-doc span[style*="font-size"] { font-size: inherit !important; }
+/* Les petites tailles écrites à la main (encadrés en 11 pt, notes) passent à la taille adaptée ; les
+   grandes (titres d'au moins 15 pt) gardent la leur, que l'héritage aurait réduite */
+body.ce-print-adapted .ce-doc span:is([style*="font-size: 6"], [style*="font-size: 7"], [style*="font-size: 8"], [style*="font-size: 9"], [style*="font-size: 10"], [style*="font-size: 11"], [style*="font-size: 12"], [style*="font-size: 13"], [style*="font-size: 14"]):not(.tableWrapper:has(:is(td, th):is([rowspan="4"], [rowspan="5"], [rowspan="6"], [rowspan="7"], [rowspan="8"])) *, .ce-doc > p:is(:first-child:has(.ce-dots ~ .ce-dots), :has(+ .tableWrapper :is(td, th):is([rowspan="4"], [rowspan="5"], [rowspan="6"], [rowspan="7"], [rowspan="8"]))) *) { font-size: inherit !important; }
 body.ce-print-adapted .ce-doc [style*="text-align: justify"] { text-align: left !important; }
 body.ce-print-adapted .ce-flow .ce-doc { hyphens: manual !important; -webkit-hyphens: manual !important; }
 body.ce-print-adapted .ce-doc em, body.ce-print-adapted .ce-doc i { font-style: normal; font-weight: 600; }
+/* Tableaux : colonnes souvent étroites. Un peu moins grand et sans espacement des lettres, pour
+   qu'un mot entier tienne dans sa case au lieu d'être coupé au milieu */
+body.ce-print-adapted .ce-doc :is(td, th) { font-size: .92em; letter-spacing: normal; word-spacing: normal; }
+body.ce-print-adapted .ce-doc :is(td, th) p { margin-bottom: 4px; }
+/* Cartouche (bandeau de séquence sur plusieurs lignes) et ligne « Nom / Prénom / Classe » : lus une
+   fois, écrits petit exprès pour tenir dans leurs cases ; ils gardent la mise en page normale */
+body.ce-print-adapted .ce-doc .tableWrapper:has(:is(td, th):is([rowspan="4"], [rowspan="5"], [rowspan="6"], [rowspan="7"], [rowspan="8"])),
+body.ce-print-adapted .ce-doc > p:is(:first-child:has(.ce-dots ~ .ce-dots), :has(+ .tableWrapper :is(td, th):is([rowspan="4"], [rowspan="5"], [rowspan="6"], [rowspan="7"], [rowspan="8"]))) {
+  font-size: var(--ce-doc-size, 16px); line-height: 1.45; letter-spacing: normal; word-spacing: normal;
+}
+body.ce-print-adapted .ce-doc .tableWrapper:has(:is(td, th):is([rowspan="4"], [rowspan="5"], [rowspan="6"], [rowspan="7"], [rowspan="8"])) :is(td, th, p, li) { font-size: inherit; letter-spacing: normal; word-spacing: normal; margin-bottom: 0; }
+/* Images (schémas, photos) agrandies comme le texte, sans dépasser la largeur de la colonne : leurs
+   légendes grossissent avec elles. Les pages entières (documents importés) restent telles quelles. */
+body.ce-print-adapted .ce-doc .ce-img:not(.ce-img--page) .ce-img__fig { zoom: var(--ce-img-dys, 1); }
 
 /* Deux par feuille : la copie figée n'existe que pendant l'impression */
 .ce-twoup { display: none; }
@@ -839,7 +858,7 @@ body.ce-presenting { overflow: hidden; }
   body.ce-open > *:not(.ce-root) { display: none !important; }
   body.ce-open .ce-root { position: static; display: block; background: #fff; }
   .ce-root .ce-titlebar, .ce-root .ce-ribbonwrap, .ce-root .ce-rulerbar, .ce-root .ce-status,
-  .ce-root .ce-versions, .ce-root .ce-preview, .ce-root .ce-conflict, .ce-root .ce-find-bar, .ce-root .ce-outline, .ce-inv-break { display: none !important; }
+  .ce-root .ce-versions, .ce-root .ce-preview, .ce-root .ce-printpreview, .ce-root .ce-conflict, .ce-root .ce-find-bar, .ce-root .ce-outline, .ce-inv-break { display: none !important; }
   .ce-inv::after, .ce-flow[data-invisibles] .ce-doc :is(p, h1, h2, h3, h4)::after { content: none !important; }
   .ce-find, .ce-find--current { background: none !important; box-shadow: none !important; }
   .ce-root .ce-main { display: block; }

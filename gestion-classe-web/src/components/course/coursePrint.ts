@@ -44,6 +44,19 @@ export function printClasses(o: PrintOptions): string[] {
   return c;
 }
 
+/** Agrandissement des images dans la version adaptée (dys), comme le texte. */
+export const DYS_IMAGE_ZOOM = 1.2;
+
+/**
+ * Agrandissement d'une image de largeur `shown` dans la version adaptée : celui du texte, sans
+ * dépasser la place disponible (`avail`). Posé en variable CSS sur la figure (`course.css`) : un
+ * plafond en `max-width` rognerait les images recadrées au lieu de les réduire.
+ */
+export function dysZoom(shown: number, avail: number): number {
+  if (!(shown > 0) || !(avail > 0)) return 1;
+  return Math.round(Math.max(1, Math.min(DYS_IMAGE_ZOOM, avail / shown)) * 1000) / 1000;
+}
+
 /** Facteur A4 → A5 (√½) : deux pages portrait côte à côte sur un A4 paysage. */
 export const TWO_UP_SCALE = Math.SQRT1_2;
 

@@ -103,6 +103,11 @@ export interface Unit {
   page?: boolean;
   /** Paragraphe vide. */
   empty?: boolean;
+  /**
+   * Solidaire de l'unité suivante (version adaptée, voir `markGlue`) : si les deux ne tiennent pas
+   * ensemble en bas de page, celle-ci passe aussi à la page suivante.
+   */
+  glue?: boolean;
 }
 
 export interface PaginationState {
@@ -394,9 +399,13 @@ export function measureUnits(view: EditorView): Unit[] {
   const layoutW = parseFloat(getComputedStyle(dom).width) || dom.offsetWidth;
   const scale = layoutW ? dom.getBoundingClientRect().width / layoutW : 1;
   const measured: Measured[] = [];
+  const groups: Group[] = [];
   view.state.doc.forEach((node, offset) => {
     const el = view.nodeDOM(offset);
-    if (el instanceof HTMLElement) measured.push(...measureNode(view, node, offset, el, 0, false, scale));
+    if (!(el instanceof HTMLElement)) return;
+    const start = measured.length;
+    measured.push(...measureNode(view, node, offset, el, 0, false, scale));
+    groups.push({ type: node.type.name, page: node.type.name === 'image' && !!node.attrs.page, start, end: measured.length });
   });
   const units: Unit[] = [];
   let removed = 0; // décalage dû aux intercalaires actuels, au-dessus de l'unité courante
@@ -427,7 +436,48 @@ export function measureUnits(view: EditorView): Unit[] {
     removed += inner; // les unités suivantes sont décalées des intercalaires posés dans ce paragraphe
     lastMb = m.mb;
   }
+  if (adaptedPrint()) markGlue(units, groups);
   return units;
+}
+
+/** Bloc de premier niveau du document et ses unités mesurées (`units[start..end[`). */
+export interface Group {
+  type: string;
+  /** Image « page entière ». */
+  page?: boolean;
+  start: number;
+  end: number;
+}
+
+/** Impression « Adaptée (dys) » en cours de préparation (classe posée par `printNow`). */
+export function adaptedPrint(): boolean {
+  return typeof document !== 'undefined' && document.body.classList.contains('ce-print-adapted');
+}
+
+/** Paragraphe court : une légende, un crédit, une consigne (au plus environ trois lignes adaptées). */
+const SHORT_PX = 110;
+
+/**
+ * Version adaptée : ce qui se lit ensemble ne se sépare pas d'une page à l'autre. Le texte agrandi
+ * déplace les fins de page, et un document finissait en bas d'une page avec son schéma en haut de
+ * la suivante. Sont solidaires :
+ * - un encadré (le texte d'un document) et l'image qui le suit ;
+ * - une image et le court paragraphe qui la suit (source, légende) ;
+ * - une consigne courte et le tableau (son en-tête et sa première ligne) ou l'image qui la suit.
+ * Si l'ensemble est plus haut qu'une page, `paginate` l'ignore et coupe comme d'habitude.
+ */
+export function markGlue(units: Unit[], groups: Group[]): void {
+  const isImage = (g: Group | undefined) => !!g && g.type === 'image' && !g.page;
+  const shortParagraph = (g: Group | undefined) => !!g && g.type === 'paragraph' && g.end - g.start === 1
+    && !units[g.start].empty && !units[g.start].lines && units[g.start].h <= SHORT_PX;
+  groups.forEach((g, i) => {
+    const next = groups[i + 1];
+    if (!next || g.end <= g.start) return;
+    const glueAll = () => { for (let k = g.start; k < g.end; k++) units[k].glue = true; };
+    if (g.type === 'callout' && isImage(next)) glueAll();
+    else if (isImage(g) && shortParagraph(next)) glueAll();
+    else if (shortParagraph(g) && (next.type === 'table' || isImage(next))) glueAll();
+  });
 }
 
 // ---- 2) Répartition (calcul pur, testé dans __tests__/coursePagination.test.ts) ----
@@ -484,7 +534,14 @@ export function paginate(units: Unit[], gap: number): PageLayout {
       const notFirstOnPage = top - mt > pageTop + 0.5;
       // Titre « solidaire du suivant » (comme dans Word) : il emmène au moins le début du bloc suivant
       const next = units[i + 1];
-      const keep = u.type === 'heading' && next && next.type !== 'pageBreak' ? Math.max(0, next.top - u.top - h) + Math.min(next.h, KEEP_WITH_NEXT_PX) : 0;
+      let keep = u.type === 'heading' && next && next.type !== 'pageBreak' ? Math.max(0, next.top - u.top - h) + Math.min(next.h, KEEP_WITH_NEXT_PX) : 0;
+      // Version adaptée : unités solidaires (`markGlue`), tant que l'ensemble tient sur une page
+      if (u.glue && next) {
+        let j = i + 1;
+        while (units[j].glue && j + 1 < units.length) j++;
+        const extra = units[j].top + units[j].h - (u.top + h);
+        if (h + extra <= CONTENT_H) keep = Math.max(keep, extra);
+      }
       if (forceBreak || (notFirstOnPage && top + h + keep > pageTop + CONTENT_H)) {
         const nextTop = pageTop + stride;
         const start = prevBottom + prevMb;
